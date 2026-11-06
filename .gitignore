@@ -1,0 +1,8 @@
+# data & generated outputs live on /share1 (symlinks)
+data
+outputs
+visualizations
+logs/
+__pycache__/
+*.pyc
+.pytest_cache/
