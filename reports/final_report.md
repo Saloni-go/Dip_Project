@@ -1,0 +1,375 @@
+# Classical Digital Image Processing for Analysing Facial Deepfake Artifacts
+Final report - Part I: pilot study (10 FaceForensics++ target videos); Part II: main study (50 target videos) with compression study (c0 / c23 / c40)
+CS7.404 Digital Image Processing
+Saloni Goyal (2023115001), Nilanjana De (2023115002), Shravani K (2023115009)
+8 November 2026 - code: github.com/Saloni-go/Dip_Project
+
+## Summary of findings
+
+We asked which measurable low-level properties of individual video frames differ between real and manipulated FaceForensics++ faces, using only classical, explicitly defined image statistics (no learned features, no classifier). Four analysis branches - Haar wavelet sub-bands (Marini et al.), multi-scale Laplacian/gradient structure (classical part of MLPN, Zhang et al.), spectral-correlation resampling traces with a contrario false-alarm control (Li et al.) and luminance/chrominance high-pass residuals (Talib et al.) - were applied to matched real and manipulated face crops. Part I is the pilot on 10 target videos (exploratory, reported as written at the time); Part II repeats the identical pipeline on 50 target videos (25 official split pairs) at c0, c23 and c40.
+
+- Frames are not independent observations (median ICC of real-vs-fake differences 0.53-0.66; design effect about 18-22). All conclusions use video pairs as the unit: exact sign-flip tests, cluster-bootstrap intervals, Benjamini-Hochberg and Benjamini-Yekutieli correction.
+- With 32-50 video pairs per method, 1,771 of 4,536 c0 tests show supported real-vs-fake differences and 1,462 survive the dependence-robust Benjamini-Yekutieli correction (none did in the pilot). 93% of the pilot's supported findings were supported again, 98% with the same direction.
+- The differences are consistent but small: median |d_av| 0.13 among supported features (13% of the between-video standard deviation), mostly with substantial overlap of real and fake distributions. They are measurable traces, not features that separate individual frames.
+- No feature differs consistently for all four methods; artifacts are method-specific. Face2Face changes multi-scale spatial structure most (362 features); NeuralTextures changes every family and is the only method flagged by the resampling detector (47% of crops vs 8% of real crops); FaceSwap leaves almost nothing in the spatial features and only diagonal (HH) wavelet traces; Deepfakes shows modest wavelet, colour and spatial changes.
+- Compression: wavelet, spatial and colour traces of Deepfakes, Face2Face and NeuralTextures largely persist to c40 (1,235 supported features at c40 vs 1,771 at c0); FaceSwap's traces vanish by c23; the resampling signal is lost at c23 and the detector becomes unspecific at c40. (The pilot had suggested that most signals vanish at c40 - with 10 videos that was a power limitation.)
+- Real-data properties of FF++ that any frame-level analysis must handle: fakes can be narrower and longer than their originals; c0 videos carry block-coding traces of their compressed YouTube sources; frame types differ completely between c0 and c23/c40.
+
+## I. Pilot study: 10 FaceForensics++ target videos
+
+### I.1 Pilot summary (as written after the pilot)
+
+We asked which measurable low-level properties of individual video frames differ between real and manipulated FaceForensics++ (FF++) faces, using classical image processing only (no learned features, no classifier). Four analysis branches, each based on a published method, were implemented and run on a pilot of 10 FF++ target videos (the first 10 entries of the official file list), their manipulated versions by Deepfakes, Face2Face, FaceSwap and NeuralTextures, and all three compression levels. A larger run with 50 target videos is in progress and will be reported in part 2; this pilot is exploratory.
+
+- Frames of one video are strongly correlated (median intra-class correlation of real-vs-fake differences 0.53, design effect about 18). Treating frames as independent would declare 3,384 of 4,536 c0 tests significant; at the correct unit (video pairs) 1,299 have raw p < 0.05 and 467 survive Benjamini-Hochberg correction with a bootstrap interval excluding zero. None survives the dependence-robust Benjamini-Yekutieli correction - with 7-10 video pairs every result below is a lead, not a conclusion.
+- Differences are method-specific. No feature differed for all four methods. Face2Face changed many wavelet (99) and spatial (212) features; NeuralTextures changed wavelet features (135, three of them strong); Deepfakes and FaceSwap showed almost nothing in these families; colour statistics showed nothing for any method.
+- The clearest single signal is the resampling detector of Li et al. on NeuralTextures at c0: 78% of NeuralTextures crops were flagged as resampled against 6% of real crops, in the same direction for all 7 video pairs (overlap of real and fake distributions 31%).
+- Compression removes most signals. From c0 to c23 the wavelet and spatial signals of Face2Face and NeuralTextures largely survive, the resampling signal does not; at c40 only NeuralTextures wavelet features remain, and the resampling detector flags 68% of real crops.
+- Running on real data exposed four properties of FF++ that a careful analysis must handle: manipulated videos can differ in width and length from their originals, FF++ "lossless" c0 videos carry block-coding traces of their YouTube sources, and frame-type structure differs strongly between c0 and c23/c40.
+
+## I.2 Data and experimental design
+
+### I.2.1 Dataset and download
+
+FF++ was obtained through the official access procedure and download script (EU2 server). The pilot uses the first 10 entries of the official filelist.json (5 split pairs; target ids 585, 599, 469, 481, 183, 253, 672, 720, 866, 878) for the originals and all four methods, at c0 (raw), c23 and c40: 150 videos, 6.2 GB. Every file was verified against the server's size (byte-exact), fully decoded, and checked for missing, duplicate or partial files - all 150 passed.
+
+| Property (c0) | Value |
+|---|---|
+| Videos | 50 (10 originals + 4 x 10 manipulated) |
+| Frames | 23,330 (359-736 per video), all decodable |
+| Frame rate | 30 fps |
+| Resolutions | 1280x720 (35), 1920x1080 (5), 854x480 (3), 656x480 (3), 832x480 (2), 640x480 (2) |
+| Codec | H.264, lossless (c0); CRF 23 (c23), CRF 40 (c40) |
+
+### I.2.2 Pairing of real and manipulated videos
+
+FF++ names a manipulated video <target>_<source>: the target video provides background, pose and timing, the source provides identity (Deepfakes, FaceSwap) or expressions (Face2Face, NeuralTextures). The pixel-aligned real counterpart of a fake is therefore the original target video, and frame i of the fake should show the same moment as frame i of the original. On real data this was not always true, so it was checked rather than assumed:
+
+- Resolution: Face2Face and NeuralTextures crop the width to a multiple of 16 (854 to 832 px for target 469, 656 to 640 px for 720). These 4 pairs cannot be compared pixel by pixel and were excluded.
+- Length: a fake often has the length of its source video, and Face2Face fakes can be longer than their target. An alignment check compared fake frame i with original frames i-3...i+3 (PSNR, grey, downscaled). 34 of 36 checked pairs are aligned at offset 0 (median PSNR at offset 0: 37.0 dB), including 12 of the 14 pairs with different lengths - the extra frames are only at the end. Two pairs (Face2Face and NeuralTextures of target 253) were ambiguous and excluded.
+
+Result: 34 of 40 pairs usable at every compression level (Deepfakes 10, FaceSwap 10, Face2Face 7, NeuralTextures 7). Excluded pairs are listed in the validation report and never silently dropped.
+
+### I.2.3 Frame sampling and face preprocessing
+
+From each target, 32 frames were sampled uniformly over the frame range common to the original and all its usable fakes; the original and every fake use identical frame indices (1,408 crops at c0). Faces were detected with MTCNN (facenet-pytorch, CPU) on the original frame, the box was enlarged 1.3x, made square and resized to 224 x 224 (the preprocessing of Marini et al.). The same crop window was applied to every manipulated frame, so real and fake crops are spatially aligned. For the compression study, the c0 crop windows were reused at c23 and c40 (identical crops at all levels).
+
+| Face preprocessing (c0) | Value |
+|---|---|
+| Crops with a detected face | 1,408 / 1,408 |
+| MTCNN confidence | median 0.99994, minimum 0.988 |
+| Enlargement | exactly 1.3x on every crop; 90 windows shifted to stay inside the frame |
+| Crop side before resize | 254-535 px (median 348) |
+| Real/fake pairs with both crops | 1,088 / 1,088 |
+| Fake's own detection vs. real window | IoU median 0.93, none below 0.5 |
+
+![Sampled pilot frames: full frame with face box (green), 1.3x square (yellow) and crop window (red); then the 224 x 224 crops of the original and the four manipulations. Columns marked "not in manifest" are excluded pairs.](figures/pilot/crop_samples.jpg)
+
+## I.3 Methods
+
+All features are explicitly defined statistics (mean, variance, energy, percentiles, kurtosis, histogram entropy, ...) computed per crop; full definitions are in docs/ of the repository.
+
+### I.3.1 Frequency domain: Haar wavelets (Marini et al., 2026)
+
+One-level 2-D Haar DWT of each RGB channel of the 224 x 224 crop (12 sub-bands LL, LH, HL, HH of 112 x 112). Per sub-band: mean, variance, energy, relative energy, absolute mean, skew, kurtosis, percentiles, near-zero fraction and histogram entropy - 246 features. The paper's ResNet-50 is not used.
+
+### I.3.2 Spatial domain: Laplacian pyramid and gradients (Zhang et al., 2025, MLPN)
+
+Five-level Laplacian pyramid of the luma channel (residuals at 224, 112, 56, 28 and 14 px), Sobel gradient magnitude and orientation statistics and the Laplacian operator response at every level - 479 features. Only these classical components of MLPN are used; no XceptionNet, no localisation network.
+
+### I.3.3 Resampling traces: spectral correlation with false-alarm control (Li et al., 2025)
+
+Content suppression, 2-D DFT, Pearson correlation of non-overlapping spectral patches at every distance d, counting of local correlation maxima, binomial Number of False Alarms (NFA), suppression of JPEG/block distances kN/8 and bidirectional cross-validation, implemented from the paper (parameters it does not state taken from the authors' code). It is applied to the native-resolution crop window, because the 224 resize is itself a resampling. Features: minimum log10 NFA, most significant distance, peak shares, and decisions at epsilon = 1 - 17 features.
+
+### I.3.4 Colour: luminance and chrominance residuals (Talib et al., 2025)
+
+OpenCV YCbCr, LAB and HSV; luminance {Y, L, V} and chrominance {Cb, Cr, a, b, H, S} (plus RGB) and their high-pass residuals with the paper's kernel [[0,-1,0],[-1,4,-1],[0,-1,0]] - 392 features. The paper's DenseNet models are not used.
+
+### I.3.5 Statistics
+
+Each manipulated video is paired with its original, and frames are matched by index, so the independent unit is the video pair, not the frame. For every feature, method and compression level the per-video mean difference D (fake - real) is tested with an exact sign-flip permutation test (exchangeability of real/fake within a pair); the effect size is d_av = mean D / between-video SD, with cluster (video) bootstrap 95% intervals. Benjamini-Hochberg FDR is applied within each feature family x method x level; Benjamini-Yekutieli (arbitrary dependence) and Holm are reported as stricter checks. A feature is "supported" if BH q < 0.05, its bootstrap interval excludes 0 and at least 5 videos are available. Overlap (overlap coefficient, paired AUC) is reported because a statistically supported shift with heavy overlap does not separate individual frames. The smallest possible p-value with n video pairs is 2/2^n (0.002 for 10 pairs, 0.016 for 7).
+
+## I.4 Results (c0)
+
+### I.4.1 Frames are not independent observations
+
+| Test level (c0, 4,536 tests) | p < 0.05 or supported |
+|---|---|
+| Frame-level Wilcoxon, frames treated as independent (naive) | 3,384 |
+| Video-level sign-flip test, raw p | 1,299 |
+| Supported (BH q < 0.05 + bootstrap CI excludes 0) | 467 |
+| Benjamini-Yekutieli q < 0.05 | 0 |
+
+The median intra-class correlation of the frame differences is 0.53 and the median design effect 17.5: 32 frames of a video carry roughly the information of two independent observations. The naive frame-level analysis overstates the evidence by more than an order of magnitude.
+
+![Clustered (video-level) versus naive (frame-level) p-values at c0. Points far below the diagonal are features that only look significant when correlated frames are counted as independent.](figures/pilot/clustering_c0.png)
+
+### I.4.2 Overview by family and method
+
+Number of features with a supported real-vs-fake difference at c0 (video pairs: Deepfakes 10, Face2Face 7, FaceSwap 10, NeuralTextures 7):
+
+| Family (features) | Deepfakes | Face2Face | FaceSwap | NeuralTextures |
+|---|---|---|---|---|
+| Wavelet (246) | 0 | 99 | 0 | 135 (3 strong, 32 moderate) |
+| Spatial (479) | 0 | 212 | 0 | 0 |
+| Resampling (17) | 0 | 0 | 8 (moderate) | 13 (strong) |
+| Colour (392) | 0 | 0 | 0 | 0 |
+
+Effect sizes relative to the between-video spread are mostly small (median |d_av| 0.03-0.21 per family and method): scenes differ far more from each other than a fake differs from its original. Supported features are therefore usually consistent but small shifts (large paired d_z, small d_av).
+
+![Distribution of |d_av| over all features of each family, per method (c0): most real-vs-fake shifts are small relative to the differences between videos.](figures/pilot/effect_by_family_c0.png)
+
+### I.4.3 Wavelet sub-bands
+
+The strongest wavelet differences are for NeuralTextures in the diagonal detail band: the share of detail energy in HH drops for the fake (G channel: d_av = -1.13, 95% CI [-2.96, -0.79], all 7 videos, p = 0.016; B channel d_av = -0.97), i.e. NeuralTextures faces are smoother at the finest diagonal scale. Face2Face shifts the lower tail of the horizontal-detail coefficients (LH 1st percentile, d_z about 3, d_av about 0.3) - consistent but small relative to scene variation. Supported Face2Face/NeuralTextures features span all bands (HH 71, LH 69, HL 58, LL 36).
+
+![Haar sub-bands of a matched real/NeuralTextures pair: crops and |fake - real|, then per channel LL and the detail bands for real and fake and their |fake| - |real| difference (blue = weaker in the fake).](figures/pilot/subbands_NeuralTextures.jpg)
+
+### I.4.4 Laplacian pyramid and gradients
+
+All 212 supported spatial features belong to Face2Face, spread over every pyramid level and all four map types (Gaussian levels, Laplacian residuals, gradient magnitude, Laplacian response). The effects are small (|d_av| at most 0.43) but consistent across the 7 videos. For NeuralTextures the fine-scale Laplacian response energy drops consistently (d_z = -4.4) but misses the FDR threshold (q = 0.058) - a candidate for the 50-video run.
+
+![Paired effect size of residual / gradient energy across pyramid scales (0 = finest) for each method.](figures/pilot/scale_profile.png)
+
+### I.4.5 Resampling traces
+
+First run (finding). With the paper's setting for uncompressed images (rank transform, no JPEG handling), 96.6% of real crops were called resampled, and for 99.1% of them the most significant distance satisfied d/N = k/8 (chance level about 16%). These are 8 x 8 block-coding peaks: FF++ c0 videos are lossless re-encodes of YouTube videos that were already lossily compressed. The paper's setting for compressed images (TV residual, suppression of the kN/8 distances) was therefore used at every level; it removed the block peaks (1.9% of detections at k/8).
+
+| Crops called resampled (c0) | Real | Deepfakes | Face2Face | FaceSwap | NeuralTextures |
+|---|---|---|---|---|---|
+| epsilon = 1 (a contrario default) | 5.9% | 1.6% | 1.8% | 1.9% | 78.1% |
+| authors' threshold (uncalibrated for faces) | 0% | 0% | 0% | 0% | 46.4% |
+
+NeuralTextures is the only method the detector picks out: the minimum log10 NFA falls from 0.82 (real) to -13.9 (fake), in the same direction for all 7 pairs (d_av = -1.39, CI [-6.5, -1.1], p = 0.016, q = 0.020), with an overlap coefficient of 0.31 and the fake lower in 89% of matched frames. This fits how NeuralTextures works - the face region is re-rendered and resized back into the frame. For FaceSwap the fakes are slightly less "resampled" than the real crops (moderate, d_av = 0.87). The positive control (the 224 crops, resized from about 348 px with area interpolation) detected the expected distance in only about one third of crops; strongly anti-aliased downscaling is hard for this method, as the paper also reports.
+
+![Resampling detection rates (Wilson 95% intervals) for the native crops and the 224-crop positive control.](figures/pilot/detection_rates.png)
+
+![Matched real / NeuralTextures pair: native crop, TV residual, spectrum, and log10 NFA(d) along both axes and after cross-validation. Dashed: epsilon = 1.](figures/pilot/resampling_example_NeuralTextures.jpg)
+
+### I.4.6 Colour channels and residuals
+
+No colour feature is supported for any method. Some chrominance residual statistics move consistently in single methods (FaceSwap Cr residual energy: fake higher in 99% of matched frames, d_av = 0.99, raw p = 0.002) but do not survive correction within the 392-feature colour family. Luminance and chrominance were analysed as separate families; neither shows supported effects at c0.
+
+![Real-vs-fake effect size (median and maximum |d_z|) for luminance, chrominance and RGB, raw channels and high-pass residuals.](figures/pilot/luma_vs_chroma.png)
+
+### I.4.7 Common versus method-specific artifacts
+
+| Family (c0) | common to all 4 | shared by 2-3 | specific to 1 | opposite signs | none |
+|---|---|---|---|---|---|
+| Wavelet | 0 | 78 | 74 | 2 | 92 |
+| Spatial | 0 | 0 | 212 | 0 | 267 |
+| Resampling | 0 | 0 | 5 | 8 | 4 |
+| Colour | 0 | 0 | 0 | 0 | 392 |
+
+No feature differs consistently for all four methods. Effect-size profiles of Deepfakes, Face2Face and FaceSwap resemble each other in the resampling family (Spearman 0.76-0.96) while NeuralTextures runs in the opposite direction (-0.63 to -0.68). Direct method-vs-method tests on the same target videos find 219 wavelet, 47 spatial, 41 resampling and 116 colour features that differ between some pair of methods (BH q < 0.05 within family and pair).
+
+## I.5 Compression (c0 vs c23 vs c40, same 10 targets, identical crops)
+
+The compression study re-ran the full pipeline on the c23 and c40 copies with one configuration: identical frame indices, identical crop windows (detected at c0) and identical feature definitions at every level. All experimental controls passed.
+
+| Supported features | c0 | c23 | c40 |
+|---|---|---|---|
+| Wavelet - Face2Face | 99 | 84 | 0 |
+| Wavelet - NeuralTextures | 135 | 131 | 93 |
+| Spatial - Face2Face | 212 | 200 | 0 |
+| Resampling - FaceSwap | 8 | 0 | 0 |
+| Resampling - NeuralTextures | 13 | 0 | 0 |
+| Colour, Deepfakes, others | 0 | 0 | 0 |
+
+| Crops called resampled (epsilon = 1) | c0 | c23 | c40 |
+|---|---|---|---|
+| Real | 5.9% | 10.6% | 68.4% |
+| NeuralTextures | 78.1% | 20.5% | 79.0% |
+| Deepfakes / Face2Face / FaceSwap | 1.6-1.9% | 8.5-10.9% | 70.0-75.0% |
+
+- Wavelet and spatial signals of Face2Face and NeuralTextures largely survive c23 (stable and retained: spatial Face2Face 193 of 212, wavelet NeuralTextures 129 of 135); at c40 only NeuralTextures wavelet features keep a signal (12 stable, 66 retained but changed).
+- The resampling signal is lost at c23, and at c40 compression traces dominate: real crops are flagged as often as fakes, so the detector no longer separates them.
+- What compression does to the features themselves (real frames, Lin's concordance with c0): spatial 1.00 / 0.99 (c23 / c40), colour 0.99 / 0.88, wavelet 1.00 / 0.75, resampling 0.21 / 0.04. Spatial statistics are almost unchanged even at c40; resampling statistics are rewritten by the codec.
+
+![Retention of the real-vs-fake effect of wavelet features: d_av at c0 versus c23 and c40 per method (diagonal = unchanged).](figures/pilot/retention_wavelet.png)
+
+![Stability classes of the wavelet features under compression per method and level.](figures/pilot/stability_wavelet.png)
+
+### I.5.1 Video decoding and frame sampling
+
+- Index-to-time conversion is exact (maximum error 0.3 microseconds) and ffprobe and OpenCV agree on every frame count.
+- Frame types differ completely between levels: c0 is 0.7% I-frames and 99.3% P-frames; c23 and c40 are 0.7% I, 25.1% P and 74.2% B-frames. An I-frame-only analysis would have about one frame per video and was not pursued; no frame-type dependence of compression changes was detected (0 of 11,340 tests), but this test has little power with so few I-frames.
+- 98.3% of sampled frames are identical moments in the c0 and c23/c40 copies (best match at offset 0; median PSNR to c0 43.8 dB at c23, 33.8 dB at c40); 1.7% best match a neighbouring frame, possibly near-static scenes.
+
+![Share of I, P and B frames among the sampled frames per compression level and category.](figures/pilot/frame_types.png)
+
+## I.6 Problems found on real data and how they were handled
+
+- Pair geometry and timing (Section I.2.2): resolution check plus a PSNR-based temporal alignment check; 6 of 40 pairs excluded and listed.
+- Block-coding traces in c0 (Section I.4.5): switched the resampling branch to the paper's compressed-image setting at every level and documented the decision.
+- Compute environment (IIIT ADA cluster): compute nodes cannot see the /share1 storage, so every job stages its study's data and outputs to node-local scratch and writes results back. An early version copied all studies back and overwrote newer pilot results; it was fixed to stage only the job's own study and never overwrite newer files, and the affected pilot steps were re-run.
+- One cluster node with full scratch disks was excluded; one JSON bug in the decoding summary was fixed. 104 automated tests (synthetic videos) pass.
+
+
+## II. Main study: 50 FaceForensics++ target videos
+
+Part II repeats the identical pipeline (same code, same settings, same statistics; only the list of ids changes) on the first 50 entries of the official FF++ file list - 25 split pairs, a superset of the 10 pilot ids - at c0 (main study) and at c0 / c23 / c40 (compression study).
+
+### II.1 Data, pairing and preprocessing
+
+| Item (c0) | Pilot (Part I) | Main study |
+|---|---|---|
+| Videos downloaded and verified (byte-exact, decodable) | 50 | 250 (750 with c23/c40, 22 GB) |
+| Frames in the videos | 23,330 | 117,277 (287-1,496 per video) |
+| Resolutions | 6 | 12 (576x480 ... 1920x1080) |
+| Real/fake pairs usable / expected | 34 / 40 | 164 / 200 |
+| - excluded: width cropped to a multiple of 16 (Face2Face, NeuralTextures) | 4 | 32 |
+| - excluded: temporal alignment ambiguous | 2 | 4 |
+| Pairs of different length that align at offset 0 | 12 / 14 | 69 / 72 |
+| Video pairs per method (DF / F2F / FS / NT) | 10 / 7 / 10 / 7 | 50 / 32 / 50 / 32 |
+| Sampled face crops (32 frames per target) | 1,408 | 6,848 |
+| Faces detected | 1,408 / 1,408 | 6,848 / 6,848 (min confidence 0.970) |
+| Real/fake crop pairs | 1,088 | 5,248 |
+
+The resolution and length properties found in the pilot recur at the larger scale: every Face2Face / NeuralTextures video whose original width is not a multiple of 16 is narrower than its original and was excluded; fakes of different length are aligned at offset 0 with the extra frames at the end. 155 crop windows had to be shrunk because the 1.3x box exceeded the frame (close-up videos); they are flagged in the face index. All experimental controls (consistent ids, identical frame indices, one preprocessing configuration, equal resolutions, one feature definition per branch) passed.
+
+### II.2 Sampling structure
+
+| Test level (c0, 4,536 tests) | Pilot | Main study |
+|---|---|---|
+| Frame-level Wilcoxon, frames as independent (naive) | 3,384 | 3,774 |
+| Video-level sign-flip test, raw p < 0.05 | 1,299 | 2,123 |
+| Supported (BH q < 0.05 + bootstrap CI excludes 0) | 467 | 1,771 |
+| Benjamini-Yekutieli q < 0.05 (arbitrary dependence) | 0 | 1,462 |
+| Holm (family-wise) < 0.05 | 0 | 1,172 |
+| Median ICC of frame differences / design effect | 0.53 / 17.5 | 0.66 / 21.5 |
+
+With 32-50 video pairs per method the tests have real power: 1,462 differences survive the dependence-robust correction that rejected everything in the pilot. Frames remain strongly clustered (32 frames of a video carry the information of about 1.5 independent observations), so the video-level design is still essential.
+
+![Clustered (video-level) versus naive (frame-level) p-values, main study (c0).](figures/main50/clustering_c0.png)
+
+### II.3 Results by family and method (c0)
+
+| Supported features (BY-robust) | Deepfakes (50) | Face2Face (32) | FaceSwap (50) | NeuralTextures (32) |
+|---|---|---|---|---|
+| Wavelet (246) | 128 (109) | 154 (133) | 55 (18) | 177 (166) |
+| Spatial (479) | 71 (57) | 362 (311) | 1 (0) | 221 (191) |
+| Resampling (17) | 10 (9) | 14 (11) | 14 (12) | 13 (13) |
+| Colour (392) | 112 (98) | 172 (139) | 66 (34) | 201 (161) |
+
+Every family now shows supported differences for every method except spatial features for FaceSwap. The differences are, however, small and the distributions overlap: among the 1,771 supported features the median |d_av| is 0.13 (shift of 13% of the between-video standard deviation), 1,485 have substantial overlap, and only 7 reach the "strong" class (all NeuralTextures). They are consistent paired shifts, not separable distributions.
+
+- Wavelet: FaceSwap changes almost only the diagonal band HH (42 of 55 supported; e.g. maximum |HH| coefficient, d_av = 0.39). NeuralTextures makes HH sparser (share of near-zero B-HH coefficients higher in 100% of matched frames, d_z = 3.6, d_av = 0.57). Face2Face changes all bands, most in LH (51).
+- Spatial: Face2Face changes every pyramid level and map type (362 features; e.g. median fine-scale Laplacian response, d_av = -0.53); NeuralTextures mainly the Gaussian levels and gradients (strongest: 1st percentile of fine-scale gradient magnitude, d_av = 0.75); FaceSwap leaves the multi-scale structure untouched.
+- Colour: chrominance residuals carry the largest colour effects - Cr residual kurtosis for Face2Face (d_av = 0.72) and FaceSwap (0.59), hue residual for NeuralTextures (d_av = -0.82, strong). NeuralTextures changes chrominance most (79 chroma, 57 luma features), FaceSwap mostly chrominance (41 vs 14).
+- Resampling: the NeuralTextures signal of the pilot is confirmed (table below); for the other methods the fakes look slightly less resampled than the real crops (tiny effects, |d_av| <= 0.35).
+
+| Crops called resampled (c0) | Real | Deepfakes | Face2Face | FaceSwap | NeuralTextures |
+|---|---|---|---|---|---|
+| Pilot, epsilon = 1 | 5.9% | 1.6% | 1.8% | 1.9% | 78.1% |
+| Main study, epsilon = 1 | 8.4% | 6.1% | 5.4% | 4.1% | 46.9% |
+| Main study, authors' threshold | 2.8% | 1.8% | 0.5% | 0.3% | 30.7% |
+
+For NeuralTextures the minimum log10 NFA drops from -0.05 (real) to -9.4 (fake): d_av = -0.78, 95% CI [-1.08, -0.58], BY q = 0.0007, 32 video pairs, overlap coefficient 0.65. Only 1.8% of detections fall on block-coding distances, confirming the compressed-image setting. The 224-crop positive control detected resampling in 38% of crops.
+
+![|d_av| over all features of each family per method, main study (c0).](figures/main50/effect_by_family_c0.png)
+
+![Resampling detection rates (Wilson 95% intervals), main study.](figures/main50/detection_rates.png)
+
+### II.4 Replication of the pilot findings
+
+| Pilot-supported features | Pilot | Supported again at 50 ids |
+|---|---|---|
+| Wavelet - Face2Face | 99 | 81 |
+| Wavelet - NeuralTextures | 135 | 135 |
+| Spatial - Face2Face | 212 | 195 |
+| Resampling - FaceSwap | 8 | 8 |
+| Resampling - NeuralTextures | 13 | 13 |
+| All | 467 | 432 (93%; 457 = 98% with the same direction) |
+
+The pilot's effect sizes predict the main study's well (Spearman correlation of d_av over features: wavelet 0.88, spatial 0.84, resampling 0.89, colour 0.75). What changed with power is mainly what the pilot could not see: Deepfakes and colour effects, which were too small to detect with 7-10 pairs.
+
+### II.5 Common versus method-specific artifacts
+
+| Family (c0) | common to all 4 | shared by 2-3 | specific to 1 | opposite signs | none |
+|---|---|---|---|---|---|
+| Wavelet | 0 | 111 | 35 | 59 | 41 |
+| Spatial | 0 | 166 | 219 | 24 | 70 |
+| Resampling | 0 | 2 | 1 | 12 | 2 |
+| Colour | 0 | 139 | 110 | 41 | 102 |
+
+Still no feature differs consistently for all four methods. Similarity of effect-size profiles: in resampling NeuralTextures is the opposite of the other three (Spearman -0.53 to -0.58, no supported feature with the same sign) while Deepfakes, Face2Face and FaceSwap agree (0.69-0.77, all signs equal); in wavelet and spatial features Deepfakes resembles NeuralTextures (0.81, 0.69); FaceSwap is the most distinct method overall. Direct method-vs-method tests on the same target videos find 699 wavelet, 762 spatial, 858 colour and 59 resampling features that differ between some pair of methods.
+
+![Common, shared, method-specific and opposite-sign features per family, main study (c0).](figures/main50/pattern_counts.png)
+
+### II.6 Compression: c0 versus c23 versus c40 (50 targets)
+
+The compression study re-ran the full pipeline on the c0, c23 and c40 copies of the same 50 targets with one configuration: identical frame indices, crop windows detected at c0 and reused at c23 / c40 (0 of 6,848 windows differ across levels), identical feature definitions. All controls passed, and the c0 results reproduce the main study exactly (same 1,771 supported features, Spearman correlation of effect sizes 1.0).
+
+| Supported features | c0 | c23 | c40 |
+|---|---|---|---|
+| Wavelet - Deepfakes / Face2Face / FaceSwap / NeuralTextures | 128 / 154 / 55 / 177 | 113 / 138 / 8 / 165 | 86 / 89 / 0 / 138 |
+| Spatial - Deepfakes / Face2Face / FaceSwap / NeuralTextures | 71 / 362 / 1 / 221 | 67 / 362 / 2 / 217 | 52 / 320 / 0 / 180 |
+| Colour - Deepfakes / Face2Face / FaceSwap / NeuralTextures | 112 / 172 / 66 / 201 | 117 / 152 / 0 / 207 | 84 / 133 / 0 / 144 |
+| Resampling - all methods | 51 | 3 | 9 |
+| All (BY-robust) | 1,771 (1,462) | 1,551 (1,276) | 1,235 (962) |
+
+| Crops called resampled (epsilon = 1) | c0 | c23 | c40 |
+|---|---|---|---|
+| Real | 8.4% | 9.8% | 32.6% |
+| NeuralTextures | 46.9% | 15.7% | 42.3% |
+| Deepfakes / Face2Face / FaceSwap | 4.1-6.1% | 8.6-10.2% | 33.1-41.5% |
+
+What happens to each supported real-vs-fake difference (stability classes, all families and methods):
+
+| Class | c23 | c40 |
+|---|---|---|
+| Stable and retained (feature itself stable, effect kept) | 1,328 | 485 |
+| Retained but feature values changed by compression | 21 | 527 |
+| Signal lost | 414 | 746 |
+| Sign flipped | 8 | 13 |
+| Emerges only after compression | 101 | 146 |
+
+- Moderate compression (c23) keeps most traces: 1,349 of the differences are retained. Heavy compression (c40) keeps about half (1,012), but most of those survive with changed feature values.
+- Method dependence: FaceSwap's traces are the most fragile (wavelet 55 to 8 to 0, colour 66 to 0 at c23); Face2Face's multi-scale spatial traces are the most robust (362 at c0 and c23, 320 at c40; 229 stable and retained at c40). NeuralTextures keeps wavelet, spatial and colour evidence through c40.
+- Resampling: the NeuralTextures signature falls to the real level at c23 (15.7% vs 9.8%); at c40 the codec dominates and about a third of all crops, real or fake, are flagged.
+- What compression does to the features themselves (Lin's concordance of real-frame values with c0): spatial 1.00 / 0.98 (c23 / c40), wavelet 0.99 / 0.76, colour 0.99 / 0.78, resampling 0.74 / 0.44. Multi-scale spatial statistics are nearly unaffected even at c40.
+- Features that only become significant after compression ("emerges", 101 at c23 and 146 at c40) most likely reflect an interaction of the codec with the manipulated region and are not treated as manipulation traces.
+
+![Retention of the real-vs-fake effect of wavelet features: d_av at c0 versus c23 and c40 per method (diagonal = unchanged).](figures/compression50/retention_wavelet.png)
+
+![Stability classes of the spatial features under compression per method and level.](figures/compression50/stability_spatial.png)
+
+![Feature stability (concordance of real-frame values with c0) versus retention of the real-vs-fake effect.](figures/compression50/ccc_vs_retention.png)
+
+### II.7 Video decoding and frame types (50 targets)
+
+- Sampling is exact at every level: index-to-time error below 1 microsecond and no frame-count disagreement between decoders (20,544 sampled frames).
+- 97.4% of sampled frames show the same moment in the c0 and c23 / c40 copies (13,341 of 13,696 compared; the rest best match a neighbouring frame, typically in near-static scenes); median PSNR to c0: 43.3 dB at c23, 32.8 dB at c40.
+- Frame types: c0 is 0.45% I-frames and 99.55% P-frames; c23 and c40 are 0.45% I, 32.4% P and 67.2% B-frames.
+- Frame type matters under compression: for the sampled frames that are I-frames, compression changes the features less than for P/B-frames - in 3,019 of 3,112 significant comparisons (of 11,340) the change on I-frames was smaller, typically about half (median ratio 0.45). Because uniform sampling picks almost only P/B-frames, our compressed-level results describe predicted frames; with so few I-frames an I-frame-only analysis remains infeasible.
+
+![Share of I, P and B frames among the sampled frames per compression level and category.](figures/compression50/frame_types.png)
+
+
+## III. Problems found on real data and how they were handled
+
+- Pair geometry and timing: Face2Face / NeuralTextures crop the width to a multiple of 16, and fakes can take the source video's length. A resolution check and a PSNR-based temporal alignment check (offsets -3...+3 and the end-aligned offset) run before frame sampling; excluded pairs are listed (pilot 6 of 40, main study 36 of 200).
+- Block-coding traces in c0: FF++ c0 videos are lossless re-encodes of lossily compressed YouTube videos; with the paper's setting for uncompressed images, 96.6% of real crops were called resampled at d/N = k/8. The paper's compressed-image setting (TV residual, kN/8 suppression) is used at every level.
+- Compute: the IIIT ADA cluster's compute nodes cannot see the /share1 storage, so each job stages its own study's data and outputs to node-local scratch and writes back without overwriting newer files (an early version that copied all studies back overwrote newer pilot results; this was found, fixed and the affected steps re-run). The spectral-correlation step was re-implemented with FFTs (O(N^2 log N) instead of O(N^3), identical values to 1e-9), cutting the resampling run time about five-fold.
+- 108 automated tests (synthetic videos: pairing, alignment, sampling, face crops, every branch, statistics) pass.
+
+## IV. Limitations
+
+- 50 target videos (32-50 usable pairs per method) are a subset of FF++ (1,000 targets); results describe this subset and our preprocessing choices (crop window from the original, 1.3x box, 224 x 224 resize for the wavelet, spatial and colour branches, luma for the spatial branch).
+- Supported differences are small relative to between-video variation and overlap heavily; they are statements about distributions, not detector performance, and nothing here shows generalisation to other generators or datasets.
+- Features within a family are strongly correlated, so counts of supported features overstate the number of independent findings.
+- The resampling thresholds were calibrated by the authors on 600 x 600 photographs; continuous NFA values are reported alongside decisions. Our implementation is validated by synthetic tests and the FF++ diagnostics; a numerical comparison with the authors' reference code was prepared (scripts/validate_resampling_vs_reference.py) but not run.
+- Frames are aggregated per video; temporal structure within a video is not modelled. Only 0.5-0.7% of sampled frames are I-frames, so an I-frame-only analysis was not feasible.
+
+## V. Conclusions
+
+Classical, explicitly defined image statistics do capture real-vs-fake differences in FaceForensics++, and with adequate sampling these differences are statistically robust and reproducible from a 10-video pilot to a 50-video study. They are method-specific rather than universal: each manipulation leaves its own combination of frequency, multi-scale spatial, resampling and colour traces, and no single low-level property changes for all four. The traces are small shifts within large natural variation between videos, which is why they are useful as inputs to be combined rather than as stand-alone detectors. Moderate compression (c23) preserves most of them; heavy compression (c40) erases FaceSwap's traces and the resampling signature but leaves much of the wavelet, spatial and colour evidence of the other methods. Finally, handling the sampling structure correctly matters as much as the features: treating frames as independent would have produced thousands of spurious findings.
+
+## Appendix: reproducibility
+
+- Code and this report: github.com/Saloni-go/Dip_Project. Configurations: configs/pilot.yaml, configs/compression_study.yaml (Part I), configs/main50.yaml, configs/compression50.yaml (Part II). One SLURM chain per study: scripts/slurm/submit_chain.sh.
+- Data: FaceForensics++ (official access, EU2 server), first 10 / 50 entries of the official file list, c0 / c23 / c40.
+- Outputs: /share1/saloni.goyal/dip_ffpp/outputs/{pilot,compression,main50,compression50}/ - validation reports, pair alignment, face index, per-branch features (Parquet), statistics (evaluation/runs/*/effects.csv with raw p-values and BH / BY / Holm q-values), experiment tables. Every statistics run stores its configuration, git commit, package versions and the SHA-256 of each input table.
+- Report: reports/final_report.md is assembled by reports/assemble_final.py and rendered by reports/build_report.py; the pilot report is kept unchanged in reports/pilot_report.pdf.
+- References: Marini, Berretti and Caldelli (2026), Frontiers in Imaging 5; Zhang et al. (2025), JISA 89, 103965; Li et al. (2025), TechRxiv doi:10.36227/techrxiv.174235422.29936668/v1; Talib et al. (2025), Multimedia Tools and Applications 84, 35513-35531; Rossler et al. (2019), FaceForensics++, ICCV.
