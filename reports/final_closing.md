@@ -11,7 +11,7 @@
 - Supported differences are small relative to between-video variation and overlap heavily; they are statements about distributions, not detector performance, and nothing here shows generalisation to other generators or datasets.
 - Features within a family are strongly correlated, so counts of supported features overstate the number of independent findings.
 - The resampling detector's JPEG handling removes the 8 x 8 grid distances but not the 16 x 16 H.264 macroblock grid, which causes most of its detections on real, Deepfakes, Face2Face and FaceSwap crops (Section II.10); the NeuralTextures signature is unaffected by this.
-- The resampling thresholds were calibrated by the authors on 600 x 600 photographs; continuous NFA values are reported alongside decisions. Our implementation is validated by synthetic tests and the FF++ diagnostics; a numerical comparison with the authors' reference code was prepared (scripts/validate_resampling_vs_reference.py) but not run.
+- The resampling thresholds were calibrated by the authors on 600 x 600 photographs; continuous NFA values are reported alongside decisions. Our implementation reproduces the authors' reference code on their example images (Section II.12), but that check covers rank and no preprocessing only - the TV preprocessing used for c23/c40 is a separate C++ program in the authors' repository and was validated only by our own tests.
 - Frames are aggregated per video; temporal structure within a video is not modelled. Only 0.5-0.7% of sampled frames are I-frames, so an I-frame-only analysis was not feasible.
 
 ## V. Conclusions

@@ -418,6 +418,33 @@ The proposal's research question asks which low-level properties differ "enough 
 
 Answer: individually, no low-level property separates real from fake frames well - the best single features reach an AUC of about 0.7, most supported features 0.5-0.55. The same features do distinguish a fake from its own original in most matched pairs (paired AUC far from 0.5), i.e. the manipulation does leave consistent traces, but these traces are smaller than the natural variation between videos. The properties most worth passing to a learned detector, by family and method, are: fine-scale gradient and Laplacian statistics (NeuralTextures, Face2Face), chrominance residual statistics (all methods, strongest for NeuralTextures and Face2Face), the HH wavelet band (FaceSwap, NeuralTextures) and, for uncompressed NeuralTextures, the resampling NFA - each from a different family, so their combination is more promising than any of them alone. Their usefulness falls with compression (Section II.6).
 
+### II.12 Verification against the authors' reference implementation (resampling branch)
+
+Our resampling detector was written from the paper (Li et al. 2025). To check that it computes the same quantities as the authors' own code, both were run on the authors' example images (github.com/li-yanhao/ird, commit 26c4a21, run unmodified in a separate environment and used only as an oracle; script scripts/validate_resampling_vs_reference.py, outputs in reports/reference_check/). Cases: baboon (512 x 512 original), baboon_666 (the same image upsampled 512 -> 666; theory predicts peaks at 666 - 512 = 154 and 512), pashmina (800 x 800 original JPEG) and pashmina_720 (800 -> 720 JPEG; predicted peaks 80 and 640), each with rank-transform ("rt") and no preprocessing, for the single-axis NFA curve (all distances d) and the bidirectional cross-validated curve used for decisions. Our detector was run in both variants: official_code (reproduces the reference code's behaviour) and paper (our default, follows the paper text where it differs, Section docs/resampling_method.md A2-A8). TV preprocessing could not be compared: in the authors' repository it is a separate C++ program.
+
+Cross-validated curve - minimum log10 NFA and the distance where it occurs (negative = significant at epsilon = 1):
+
+| Image | Preproc. | Authors' code | Ours, official_code | max abs. difference (log10 NFA) | Ours, paper |
+|---|---|---|---|---|---|
+| baboon (original) | rt | 0.77 at d = 223 | 0.77 at d = 223 | 0.000 | 1.23 at d = 223 |
+| baboon (original) | none | 0.77 at d = 120 | 0.77 at d = 120 | 0.000 | 1.23 at d = 120 |
+| baboon_666 (resampled) | rt | -55.78 at d = 512 | -55.78 at d = 512 | 0.166 | -54.01 at d = 512 |
+| baboon_666 (resampled) | none | -52.21 at d = 154 | -52.21 at d = 154 | 0.000 | -50.48 at d = 154 |
+| pashmina (original JPEG) | rt | -0.20 at d = 490 | -0.20 at d = 490 | 0.000 | 0.94 at d = 48 |
+| pashmina (original JPEG) | none | -0.86 at d = 59 | -0.86 at d = 59 | 0.287 | -0.88 at d = 748 |
+| pashmina_720 (resampled JPEG) | rt | 0.92 at d = 72 | 0.92 at d = 72 | 0.000 | 1.39 at d = 265 |
+| pashmina_720 (resampled JPEG) | none | -23.30 at d = 80 | -23.30 at d = 80 | 0.000 | -22.06 at d = 80 |
+
+Results.
+
+- **official_code vs the authors' code:** identical minimum NFA, identical best distance and identical number of significant distances in all 16 curves (8 cross-validated, 8 single-axis). The curves differ at only 1-3 of 512-800 distances per curve (largest difference 0.50 in log10 NFA on the single-axis curves), always at non-significant distances (log10 NFA > 0.7). Each is one count of the binomial test, from correlation values that tie and are broken differently by our FFT-based correlation and the authors' direct computation. These differences never change a decision.
+- **paper variant:** finds the same resampling peaks (154 / 512 for baboon_666, 80 for pashmina_720) with NFA values 1.2-1.8 orders of magnitude less extreme than the reference. This is the expected effect of the documented differences (strict-inequality rank transform, local-maximum count excluding the tested distance's own neighbours). On the original pashmina JPEG without preprocessing its single-axis curve has a spurious minimum (log10 NFA -12.6 at d = 54, reference -0.86 at d = 62) that cross-validation reduces to -0.88. "No preprocessing" is not a setting we use: our FF++ analysis uses the rank transform on c0 and TV on c23/c40.
+- **Decisions:** at the reference code's thresholds (log10 NFA < -5 for rt, < -17 for none) all three implementations call exactly the two resampled images resampled (baboon_666 with both preprocessings, pashmina_720 without) and both originals not resampled. At epsilon = 1 the authors' code and official_code give weak false alarms on the original pashmina JPEG (-0.20 and -0.86); the paper variant gives one (-0.88).
+
+Conclusion: the core of our implementation (preprocessing, DFT patch correlations, local-maximum counting, NFA, cross-validation) reproduces the authors' code numerically when configured like it, and our default paper variant detects the same resampling with slightly more conservative NFA values. The FF++ resampling results in Sections II.5-II.10 therefore reflect the method itself and not an implementation error.
+
+![log10 NFA(d) of the cross-validated curve on the authors' example images: authors' code (black), ours with variant official_code (orange, dashed; on top of the black curve) and ours with variant paper (blue). Dotted line: epsilon = 1.](reference_check/reference_curves.png)
+
 
 ## III. Problems found on real data and how they were handled
 
@@ -432,7 +459,7 @@ Answer: individually, no low-level property separates real from fake frames well
 - Supported differences are small relative to between-video variation and overlap heavily; they are statements about distributions, not detector performance, and nothing here shows generalisation to other generators or datasets.
 - Features within a family are strongly correlated, so counts of supported features overstate the number of independent findings.
 - The resampling detector's JPEG handling removes the 8 x 8 grid distances but not the 16 x 16 H.264 macroblock grid, which causes most of its detections on real, Deepfakes, Face2Face and FaceSwap crops (Section II.10); the NeuralTextures signature is unaffected by this.
-- The resampling thresholds were calibrated by the authors on 600 x 600 photographs; continuous NFA values are reported alongside decisions. Our implementation is validated by synthetic tests and the FF++ diagnostics; a numerical comparison with the authors' reference code was prepared (scripts/validate_resampling_vs_reference.py) but not run.
+- The resampling thresholds were calibrated by the authors on 600 x 600 photographs; continuous NFA values are reported alongside decisions. Our implementation reproduces the authors' reference code on their example images (Section II.12), but that check covers rank and no preprocessing only - the TV preprocessing used for c23/c40 is a separate C++ program in the authors' repository and was validated only by our own tests.
 - Frames are aggregated per video; temporal structure within a video is not modelled. Only 0.5-0.7% of sampled frames are I-frames, so an I-frame-only analysis was not feasible.
 
 ## V. Conclusions
