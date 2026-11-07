@@ -189,6 +189,17 @@ CONFIG=configs/pilot.yaml sbatch scripts/slurm/resampling_analysis.sbatch
 python scripts/resampling_analysis.py detect --image img.png --config configs/pilot.yaml   # one image
 ```
 
+## Analysis branch 4 - colour (luminance / chrominance, high-pass residuals)
+
+Talib et al. (2025) colour extraction with OpenCV (YCbCr, LAB, HSV; chroma {Cb, Cr, a, b, H, S},
+luma {Y, L, V}) and their high-pass kernel [[0,-1,0],[-1,4,-1],[0,-1,0]], summarised by statistics and
+histogram distances instead of DenseNet; luminance and chrominance are analysed as separate families.
+Conventions and definitions: [`docs/colour_features.md`](docs/colour_features.md).
+
+```bash
+CONFIG=configs/pilot.yaml sbatch scripts/slurm/colour_analysis.sbatch
+```
+
 ## Running on ADA (always via SLURM, from the repo root)
 
 ```bash

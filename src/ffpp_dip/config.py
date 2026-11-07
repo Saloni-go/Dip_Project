@@ -114,6 +114,26 @@ DEFAULTS: dict[str, Any] = {
         "compare": {"levels": ["frame", "video"], "fdr_alpha": 0.05},
         "plots": {"dir": "visualizations/resampling", "n_examples": 1, "seed": 0},
     },
+    "colour": {
+        "luminance_channels": ["Y", "L", "V"],                     # Talib et al. l = {L, Y, V}
+        "chrominance_channels": ["Cb", "Cr", "a", "b", "H", "S"],  # Talib et al. c = {a, b, Cb, Cr, H, S}
+        "rgb_channels": ["R", "G", "B"],                           # reference only (not in the paper)
+        "precision": "uint8",             # uint8 = OpenCV 8-bit conversion | float = same units, no rounding
+        "stat_border": 2,                 # ignore 2 px per side (border-extrapolated residuals)
+        "hist_bins": 64,
+        "hp_hist_range": 64.0,            # residual histograms on [-64, 64] (8-bit units)
+        "percentiles": [1, 5, 25, 50, 75, 95, 99],
+        "hue_mode": "paper",              # paper = linear filter on H only | circular = also wrap-aware hue residual
+        "hue_min_saturation": 20.0,       # hue statistics only where S >= 20 (hue defined)
+        "chunk_size": 64,
+        "accumulate_maps": True,
+        "map_channels": ["Y", "Cb", "Cr"],
+        "compare": {"levels": ["frame", "video"], "fdr_alpha": 0.05},
+        "plots": {"dir": "visualizations/colour", "n_examples": 1, "seed": 0,
+                  "heatmaps": [["raw", "mean"], ["raw", "std"], ["hp", "energy"], ["hp", "kurtosis"]],
+                  "distributions": [["raw", "std"], ["hp", "energy"], ["hp", "hist_entropy"]],
+                  "hist_distance": "js"},
+    },
     "outputs": {"dir": "outputs/prep"},
     "logging": {"dir": "logs", "level": "INFO"},
 }
@@ -186,5 +206,13 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("invalid resampling.variant / preprocess / directions / sources")
     if not 0 < float(rs["patch_ratio"]) < 0.5 or int(rs["r"]) < 1 or float(rs["epsilon"]) <= 0:
         raise ValueError("invalid resampling.patch_ratio / r / epsilon")
+    co = cfg["colour"]
+    from .colour.spaces import CHANNELS as _COLOUR_CHANNELS
+    for key, grp in (("luminance_channels", "luma"), ("chrominance_channels", "chroma"), ("rgb_channels", "rgb")):
+        bad = [c for c in co[key] if c not in _COLOUR_CHANNELS or _COLOUR_CHANNELS[c].group != grp]
+        if bad:
+            raise ValueError(f"colour.{key}: {bad} are not {grp} channels")
+    if co["precision"] not in ("uint8", "float") or co["hue_mode"] not in ("paper", "circular"):
+        raise ValueError("invalid colour.precision / hue_mode")
     if cfg["metadata"]["decode_check"] not in ("none", "first", "full"):
         raise ValueError("metadata.decode_check must be one of none|first|full")
