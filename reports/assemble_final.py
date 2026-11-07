@@ -36,7 +36,9 @@ def part_one() -> str:
 def main() -> int:
     part2 = (R / "part2_main50.md").read_text()
     comp = R / "part2_compression50.md"
-    part2 = part2.replace("<!-- COMP50 -->", comp.read_text() if comp.is_file() else "")
+    extra = R / "part2_extra.md"
+    part2 = part2.replace("<!-- COMP50 -->", (comp.read_text() if comp.is_file() else "") + "\n" +
+                          (extra.read_text() if extra.is_file() else ""))
     summary = (R / "final_summary.md").read_text()
     closing = (R / "final_closing.md").read_text()
     md = FRONT + "\n" + summary + "\n" + part_one() + "\n" + part2 + "\n" + closing

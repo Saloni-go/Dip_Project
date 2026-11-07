@@ -11,6 +11,7 @@ We asked which measurable low-level properties of individual video frames differ
 - Frames are not independent observations (median ICC of real-vs-fake differences 0.53-0.66; design effect about 18-22). All conclusions use video pairs as the unit: exact sign-flip tests, cluster-bootstrap intervals, Benjamini-Hochberg and Benjamini-Yekutieli correction.
 - With 32-50 video pairs per method, 1,771 of 4,536 c0 tests show supported real-vs-fake differences and 1,462 survive the dependence-robust Benjamini-Yekutieli correction (none did in the pilot). 93% of the pilot's supported findings were supported again, 98% with the same direction.
 - The differences are consistent but small: median |d_av| 0.13 among supported features (13% of the between-video standard deviation), mostly with substantial overlap of real and fake distributions. They are measurable traces, not features that separate individual frames.
+- Useful for classification? Individually, no: the best single features reach an AUC of about 0.7 for telling a fake frame from a real one, and most supported features 0.5-0.55; yet within matched pairs the same features separate a fake from its own original in most cases (Section II.11). Normalised Wasserstein distances (II.8), colour-histogram distances against a real-vs-real baseline (II.9) and the locations of the resampling detections (II.10) give the same picture.
 - No feature differs consistently for all four methods; artifacts are method-specific. Face2Face changes multi-scale spatial structure most (362 features); NeuralTextures changes every family and is the only method flagged by the resampling detector (47% of crops vs 8% of real crops); FaceSwap leaves almost nothing in the spatial features and only diagonal (HH) wavelet traces; Deepfakes shows modest wavelet, colour and spatial changes.
 - Compression: wavelet, spatial and colour traces of Deepfakes, Face2Face and NeuralTextures largely persist to c40 (1,235 supported features at c40 vs 1,771 at c0); FaceSwap's traces vanish by c23; the resampling signal is lost at c23 and the detector becomes unspecific at c40. (The pilot had suggested that most signals vanish at c40 - with 10 videos that was a power limitation.)
 - Real-data properties of FF++ that any frame-level analysis must handle: fakes can be narrower and longer than their originals; c0 videos carry block-coding traces of their compressed YouTube sources; frame types differ completely between c0 and c23/c40.
@@ -346,6 +347,77 @@ What happens to each supported real-vs-fake difference (stability classes, all f
 
 ![Share of I, P and B frames among the sampled frames per compression level and category.](figures/compression50/frame_types.png)
 
+### II.8 Distribution distances: Wasserstein-1 and effect size
+
+For every feature, method and level the 1-D Wasserstein-1 distance between the real and fake distributions was computed at frame level and at video level (video means), normalised by the standard deviation of the real values so that features are comparable. Main study, c0:
+
+| Median normalised W1 (frame level) | Deepfakes | Face2Face | FaceSwap | NeuralTextures |
+|---|---|---|---|---|
+| Wavelet - all / supported features | 0.09 / 0.17 | 0.07 / 0.09 | 0.07 / 0.14 | 0.18 / 0.27 |
+| Spatial - all / supported | 0.09 / 0.18 | 0.07 / 0.09 | 0.08 / 0.14 | 0.03 / 0.09 |
+| Resampling - all / supported | 0.07 / 0.08 | 0.20 / 0.20 | 0.16 / 0.16 | 1.07 / 1.61 |
+| Colour - all / supported | 0.06 / 0.19 | 0.05 / 0.07 | 0.06 / 0.14 | 0.06 / 0.30 |
+
+- W1 and the standardised effect size tell the same story (Spearman correlation between W1 and |d_av| over all features: 0.88): the real and fake distributions are typically shifted by 0.1-0.3 real standard deviations. The one large distance is the resampling family for NeuralTextures (median 1.6; the minimum log10 NFA distribution moves by about two real SDs).
+- The largest single colour distances are high-pass kurtosis of the chrominance channels for NeuralTextures (b, Cb, a, Cr: 4.5-6.0 SDs), driven by the tails: real and fake medians stay close, which is why these features are not "supported" despite the large W1.
+- Compression shrinks the distances: for the features supported at c0 the median normalised W1 falls from 0.126 (c0) to 0.090 (c23) and 0.074 (c40).
+- Three features have a real-value standard deviation of almost exactly zero (e.g. the median of the G-LH coefficients), so their normalised W1 is meaningless; they are excluded from rankings.
+
+### II.9 Histogram comparisons (colour)
+
+The colour branch stores a fixed-bin histogram of every channel and every high-pass residual per crop. For each matched real/fake pair we computed chi-square, Hellinger, Jensen-Shannon (JS) and earth mover's (EMD) distances and compared them with a real-vs-real baseline: the distance between consecutive sampled frames of the same original video. A ratio above 1 means the fake differs from its own original frame more than two frames of the real video differ from each other.
+
+| Median ratio to the real-vs-real baseline (JS) | Deepfakes | Face2Face | FaceSwap | NeuralTextures |
+|---|---|---|---|---|
+| Channel values (raw) - chrominance | 1.90 | 0.23 | 1.48 | 0.50 |
+| Channel values (raw) - luminance | 1.23 | 0.43 | 2.18 | 0.53 |
+| High-pass residuals - chrominance | 0.49 | 0.84 | 0.77 | 5.77 |
+| High-pass residuals - luminance | 0.89 | 0.68 | 0.69 | 3.13 |
+
+- NeuralTextures changes the fine-scale colour texture: its residual histograms differ from the original 3-6 times more than consecutive real frames do (Cb residual 10x, Cr 8x), while its raw colour histograms are closer to the original than consecutive frames are.
+- Deepfakes and FaceSwap change the colour values themselves (raw chrominance for Deepfakes - Cr 2.3x, b 2.0x; raw luminance for FaceSwap - L 2.3x, Y 2.2x): the swapped face carries the source person's skin tone and brightness, while the residual texture stays within normal frame-to-frame variation.
+- Face2Face stays below the baseline in raw histograms (it keeps the target's own face and colours) and changes the chrominance residuals slightly (Cr 1.7x, Cb 1.5x).
+- Chi-square, Hellinger and EMD give the same ordering (NeuralTextures residuals: chi-square 4.7x, Hellinger 2.2x, EMD 2.7x).
+
+![Median paired histogram distance of each colour channel / residual relative to the real-vs-real baseline (log2 ratio), main study.](figures/main50/hist_distance_ratio.png)
+
+### II.10 Where the resampling detector fires: locations of significant spectral correlations
+
+Besides the strength (NFA), the method gives the location of the most significant correlation, d*/N, which for a genuinely resampled image is determined by the resampling factor (d = +-M mod N).
+
+| Detected crops (c0, epsilon = 1) | Real | Deepfakes | Face2Face | FaceSwap | NeuralTextures |
+|---|---|---|---|---|---|
+| Number of detected crops | 134 | 97 | 55 | 65 | 480 |
+| d*/N at an odd multiple of 1/16 (chance 8%) | 84% | 87% | 86% | 65% | 8% |
+| d*/N median (IQR) | 0.51 (0.31-0.69) | 0.31 (0.31-0.69) | 0.31 (0.31-0.69) | 0.35 (0.31-0.69) | 0.36 (0.24-0.64) |
+
+- In real crops and in Deepfakes, Face2Face and FaceSwap crops the detections are almost all at d/N = 3/16, 5/16, 11/16, 13/16: the 16 x 16 macroblock grid of the H.264 encoding of the FF++ sources. The paper's JPEG handling removes the 8 x 8 grid distances (kN/8, the even multiples of N/16) but not the odd ones. These detections are coding traces, not manipulation traces - explaining why these methods are "resampled" no more often than real crops. Extending the suppression to all multiples of N/16 is a natural refinement for H.264 video.
+- NeuralTextures detections are spread continuously (folded position min(d/N, 1 - d/N): median 0.28, IQR 0.20-0.36), at the grid positions only at chance level, and always at the same ratio in both axes (100% of detections) - the signature of a genuine, aspect-preserving resampling with a scale that varies between and within videos. This matches NeuralTextures' pipeline, which re-renders a region around the face and scales it back into the frame. The fraction of frames flagged varies strongly between videos (median 59%, 10th-90th percentile 0-97%).
+
+![d*/N of detected crops per category (native crops, main study). Real, Deepfakes, Face2Face and FaceSwap peak at the 1/16 grid; NeuralTextures is spread out.](figures/main50/d_ratio_native.png)
+
+### II.11 Are these properties useful for classification?
+
+The proposal's research question asks which low-level properties differ "enough to be useful for classification". Without training a classifier (outside the scope set for this project), single-feature separability answers it directly. Two measures are reported for the 1,771 supported features:
+
+- unpaired AUC = probability that a random fake frame has a larger value than a random real frame (the situation of a detector that sees one image);
+- paired AUC = share of matched pairs in which the fake frame is larger than its own original frame (requires the original - an upper bound, not a usable detector).
+
+| Supported features (main study, c0) | median abs(AUC - 0.5) | share with AUC >= 0.7 or <= 0.3 |
+|---|---|---|
+| Unpaired AUC (one image, no reference) | 0.04 | 0.1% (2 of 1,771) |
+| Paired AUC (fake vs its own original) | 0.27 | 66% have abs(paired AUC - 0.5) >= 0.2 |
+
+| Best single features (unpaired AUC) | Method | AUC | Paired AUC | Overlap |
+|---|---|---|---|---|
+| Spatial: 1st percentile of fine-scale gradient magnitude | NeuralTextures | 0.71 | 0.87 | 0.59 |
+| Colour: Cr high-pass residual kurtosis | Face2Face | 0.70 | 0.79 | 0.68 |
+| Colour: Cr high-pass residual kurtosis | FaceSwap | 0.68 | 0.70 | 0.83 |
+| Resampling: detected (epsilon = 1) | NeuralTextures | 0.67 | 0.67 | 0.65 |
+| Wavelet: 1st percentile of B-LH coefficients | Deepfakes | 0.61 | 0.71 | 0.78 |
+
+Answer: individually, no low-level property separates real from fake frames well - the best single features reach an AUC of about 0.7, most supported features 0.5-0.55. The same features do distinguish a fake from its own original in most matched pairs (paired AUC far from 0.5), i.e. the manipulation does leave consistent traces, but these traces are smaller than the natural variation between videos. The properties most worth passing to a learned detector, by family and method, are: fine-scale gradient and Laplacian statistics (NeuralTextures, Face2Face), chrominance residual statistics (all methods, strongest for NeuralTextures and Face2Face), the HH wavelet band (FaceSwap, NeuralTextures) and, for uncompressed NeuralTextures, the resampling NFA - each from a different family, so their combination is more promising than any of them alone. Their usefulness falls with compression (Section II.6).
+
 
 ## III. Problems found on real data and how they were handled
 
@@ -359,6 +431,7 @@ What happens to each supported real-vs-fake difference (stability classes, all f
 - 50 target videos (32-50 usable pairs per method) are a subset of FF++ (1,000 targets); results describe this subset and our preprocessing choices (crop window from the original, 1.3x box, 224 x 224 resize for the wavelet, spatial and colour branches, luma for the spatial branch).
 - Supported differences are small relative to between-video variation and overlap heavily; they are statements about distributions, not detector performance, and nothing here shows generalisation to other generators or datasets.
 - Features within a family are strongly correlated, so counts of supported features overstate the number of independent findings.
+- The resampling detector's JPEG handling removes the 8 x 8 grid distances but not the 16 x 16 H.264 macroblock grid, which causes most of its detections on real, Deepfakes, Face2Face and FaceSwap crops (Section II.10); the NeuralTextures signature is unaffected by this.
 - The resampling thresholds were calibrated by the authors on 600 x 600 photographs; continuous NFA values are reported alongside decisions. Our implementation is validated by synthetic tests and the FF++ diagnostics; a numerical comparison with the authors' reference code was prepared (scripts/validate_resampling_vs_reference.py) but not run.
 - Frames are aggregated per video; temporal structure within a video is not modelled. Only 0.5-0.7% of sampled frames are I-frames, so an I-frame-only analysis was not feasible.
 
@@ -372,4 +445,4 @@ Classical, explicitly defined image statistics do capture real-vs-fake differenc
 - Data: FaceForensics++ (official access, EU2 server), first 10 / 50 entries of the official file list, c0 / c23 / c40.
 - Outputs: /share1/saloni.goyal/dip_ffpp/outputs/{pilot,compression,main50,compression50}/ - validation reports, pair alignment, face index, per-branch features (Parquet), statistics (evaluation/runs/*/effects.csv with raw p-values and BH / BY / Holm q-values), experiment tables. Every statistics run stores its configuration, git commit, package versions and the SHA-256 of each input table.
 - Report: reports/final_report.md is assembled by reports/assemble_final.py and rendered by reports/build_report.py; the pilot report is kept unchanged in reports/pilot_report.pdf.
-- References: Marini, Berretti and Caldelli (2026), Frontiers in Imaging 5; Zhang et al. (2025), JISA 89, 103965; Li et al. (2025), TechRxiv doi:10.36227/techrxiv.174235422.29936668/v1; Talib et al. (2025), Multimedia Tools and Applications 84, 35513-35531; Rossler et al. (2019), FaceForensics++, ICCV.
+- References: Marini, Berretti and Caldelli (2026), Frontiers in Imaging 5; Zhang et al. (2025), JISA 89, 103965; Li et al. (2025), TechRxiv doi:10.36227/techrxiv.174235422.29936668/v1; Talib et al. (2025), Multimedia Tools and Applications 84, 35513-35531; Rossler et al. (2019), FaceForensics++, ICCV; Gonzalez and Woods, Digital Image Processing, 4th ed., Pearson (2018) - DFT, wavelet, Laplacian/Sobel, colour-model and histogram fundamentals used throughout.
