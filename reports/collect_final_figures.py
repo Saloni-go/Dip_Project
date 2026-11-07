@@ -12,6 +12,8 @@ FIGS = {
     "main50/effect_by_family_c0.png": "main50/evaluation/main/effect_by_family_c0.png",
     "main50/detection_rates.png": "main50/resampling/detection_rates.png",
     "main50/pattern_counts.png": "experiments/cross_method/pattern_counts.png",
+    "main50/hist_distance_ratio.png": "main50/colour/hist_distance_ratio.png",
+    "main50/d_ratio_native.png": "main50/resampling/d_ratio_native.png",
     "compression50/retention_wavelet.png": "compression50/experiments/compression/retention_wavelet.png",
     "compression50/stability_wavelet.png": "compression50/experiments/compression/stability_wavelet.png",
     "compression50/stability_spatial.png": "compression50/experiments/compression/stability_spatial.png",
