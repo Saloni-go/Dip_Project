@@ -6,10 +6,10 @@ We measure **low-level image properties** (wavelet sub-bands, Laplacian/gradient
 residuals, resampling traces, colour residuals) of real vs. manipulated faces in
 FaceForensics++ (FF++). The analysis does **not** train a deepfake classifier.
 
-> **Status (2026-11-07):** dataset preparation, download/validation tooling and face
-> preprocessing implemented and tested on synthetic videos. FF++ access granted; the
-> 10-ID pilot is not downloaded yet. MTCNN (torch + facenet-pytorch) not installed yet.
-> Analysis branches and statistics not started.
+> **Status (2026-11-07):** full pipeline run on the FF++ pilot (10 target ids; c0, c23, c40):
+> download validation, pair alignment, MTCNN face crops, the four analysis branches, video-level
+> statistics and cross-manipulation / compression / decoding experiments. Results are exploratory
+> (7-10 video pairs per method). Outputs: /share1/saloni.goyal/dip_ffpp/{outputs,visualizations}/{pilot,compression}.
 
 ## Where things live (IIIT ADA)
 
