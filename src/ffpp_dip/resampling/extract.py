@@ -159,6 +159,16 @@ def run_extract(cfg: dict, workers: int = 1, progress: bool = True, max_shards: 
     id_cols = [c for c in ID_COLUMNS if c in ok.columns]
     root = dataset_root(cfg)
     t0 = time.time()
+    n_src = len([x for x in ("native", "control") if x in sources])
+    total = int(ok["shard"].isin(pending).sum()) * n_src
+    done = 0
+
+    def tick(n: int, what: str) -> None:
+        nonlocal done
+        done += n
+        log.info("[progress] %d/%d crop analyses (%.1f%%) - %s, %.0fs elapsed", done, total,
+                 100.0 * done / max(total, 1), what, time.time() - t0)
+
     pool = Pool(workers) if workers > 1 else None
     try:
         for sh in tqdm(pending, desc="resampling shards", unit="shard", disable=not progress, mininterval=2):
@@ -169,6 +179,7 @@ def run_extract(cfg: dict, workers: int = 1, progress: bool = True, max_shards: 
                 merged = {}
                 for part in (pool.imap_unordered(_video_job, jobs) if pool else map(_video_job, jobs)):
                     merged.update(part)
+                    tick(len(part), f"shard {sh} native video")
                 results["native"] = merged
                 curves["native"] = {k: v[1] for k, v in merged.items()}
             if "control" in sources:
@@ -180,6 +191,7 @@ def run_extract(cfg: dict, workers: int = 1, progress: bool = True, max_shards: 
                 merged = {}
                 for part in (pool.imap_unordered(_control_job, chunks) if pool else map(_control_job, chunks)):
                     merged.update(part)
+                    tick(len(part), f"shard {sh} control chunk")
                 results["control"] = merged
                 curves["control"] = {k: v[1] for k, v in merged.items()}
             table = _rows_to_table(rows, results, id_cols)

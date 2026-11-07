@@ -79,8 +79,8 @@ def crop_sheet(store: FaceCropStore, root: str | Path, out_png: str | Path, n: i
     for ax in axes.ravel():
         ax.set_xticks([])
         ax.set_yticks([])
-    fig.suptitle("green: face box | yellow dashed: 1.3x square | red: crop window", fontsize=9)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    fig.suptitle("green: face box | yellow dashed: 1.3x square | red: crop window", fontsize=9, y=0.995)
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=110)
