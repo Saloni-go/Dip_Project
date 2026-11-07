@@ -139,7 +139,7 @@ yet been run against the authors' implementation; a numerical comparison on thei
    threshold that does not depend on calibration data), decisions at the reference code's
    thresholds (labelled as uncalibrated for face crops), and the continuous min log10 NFA. Real-vs-
    fake conclusions rest on the paired comparison of the continuous values and on McNemar tests.
-3. **Cross-check with the reference implementation.** Deferred to the testing phase:
+3. **Cross-check with the reference implementation.** Done 2026-11-08 (results in section 5 and in the final report, Section II.12):
    `scripts/validate_resampling_vs_reference.py` runs the authors' code (separate env `ird-ref`,
    outside the repo) and ours on their example images. Acceptance: `official_code` variant within
    numerical tolerance of the reference; `paper` variant may differ only through the documented
@@ -157,3 +157,18 @@ yet been run against the authors' implementation; a numerical comparison on thei
    anti-aliased downsampling) detected the expected distance in only ~16% of crops; the paper
    likewise reports low detectability for anti-aliased downsampling (Tab. V-VI), so this control is
    weak by construction and is reported, not used as a pass/fail gate.
+
+## 5. Reference-implementation check (run 2026-11-08, SLURM job 64307)
+
+Authors' code (li-yanhao/ird @ 26c4a21, env `ird-ref`) vs ours on baboon / baboon_666 / pashmina /
+pashmina_720, preprocessing rt and none, single-axis and cross-validated curves (16 curves).
+Outputs: `reports/reference_check/` (reference_curves.npz, reference_comparison.csv, reference_curves.png).
+
+- `official_code`: same min log10 NFA, same d*, same number of NFA < 1 distances in all 16 curves; curves
+  differ at 1-3 distances per curve (max 0.50 log10 NFA), all non-significant - one-count ties in the
+  local-maximum test (FFT vs direct correlation rounding). **Acceptance met.**
+- `paper`: same peaks on the resampled images (154 / 512 on baboon_666, 80 on pashmina_720), NFA 1.2-1.8
+  orders of magnitude less extreme (A2-A8). Spurious single-axis minimum on pashmina with no preprocessing
+  (-12.6 at d = 54), reduced to -0.88 by cross-validation; not a setting used on FF++.
+- Decisions at the reference thresholds identical for all three implementations on all 8 image/preprocessing cases.
+- Not covered: TV preprocessing (authors' C++ program, not built).

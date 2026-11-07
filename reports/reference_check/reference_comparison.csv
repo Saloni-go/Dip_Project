@@ -1,0 +1,49 @@
+image,note,preproc,curve,implementation,max_abs_diff_log10_nfa_vs_reference,min_log10_nfa,d_star,n_distances_nfa_lt_1,significant_distances,min_log10_nfa_at_expected,d_star_is_expected
+baboon,"original 512x512, not resampled",rt,v,authors (reference),0.0,-0.3936972527623561,381,1,381,,
+baboon,"original 512x512, not resampled",rt,cv,authors (reference),0.0,0.7685573476258446,223,0,,,
+baboon,"original 512x512, not resampled",rt,v,ours (official_code),0.49818976077784527,-0.3936972527623561,381,1,381,,
+baboon,"original 512x512, not resampled",rt,cv,ours (official_code),0.0,0.7685573476258446,223,0,,,
+baboon,"original 512x512, not resampled",rt,v,ours (paper),1.1260055465412662,0.73230829377891,173,0,,,
+baboon,"original 512x512, not resampled",rt,cv,ours (paper),0.4619407069309106,1.2304980545567552,223,0,,,
+baboon,"original 512x512, not resampled",none,v,authors (reference),0.0,0.21339560514224767,34,0,,,
+baboon,"original 512x512, not resampled",none,cv,authors (reference),0.0,0.7685573476258446,120,0,,,
+baboon,"original 512x512, not resampled",none,v,ours (official_code),0.28736622671759804,0.21339560514224767,34,0,,,
+baboon,"original 512x512, not resampled",none,cv,ours (official_code),0.0,0.7685573476258446,120,0,,,
+baboon,"original 512x512, not resampled",none,v,ours (paper),0.5189126886366624,0.73230829377891,34,0,,,
+baboon,"original 512x512, not resampled",none,cv,ours (paper),0.4619407069309106,1.2304980545567552,120,0,,,
+baboon_666,512 -> 666 upsampled,rt,v,authors (reference),0.0,-55.77639735198847,512,3,124 154 512,-55.77639735198847,True
+baboon_666,512 -> 666 upsampled,rt,cv,authors (reference),0.0,-55.77639735198847,512,2,154 512,-55.77639735198847,True
+baboon_666,512 -> 666 upsampled,rt,v,ours (official_code),0.0,-55.77639735198847,512,3,124 154 512,-55.77639735198847,True
+baboon_666,512 -> 666 upsampled,rt,cv,ours (official_code),0.16552269527003372,-55.77639735198847,512,2,154 512,-55.77639735198847,True
+baboon_666,512 -> 666 upsampled,rt,v,ours (paper),1.7686399688913355,-54.007757383097136,512,2,154 512,-54.007757383097136,True
+baboon_666,512 -> 666 upsampled,rt,cv,ours (paper),1.7686399688913355,-54.007757383097136,512,2,154 512,-54.007757383097136,True
+baboon_666,512 -> 666 upsampled,none,v,authors (reference),0.0,-52.20605214294577,154,6,125 154 195 229 279 512,-52.20605214294577,True
+baboon_666,512 -> 666 upsampled,none,cv,authors (reference),0.0,-52.20605214294577,154,3,154 230 512,-52.20605214294577,True
+baboon_666,512 -> 666 upsampled,none,v,ours (official_code),0.0,-52.20605214294577,154,6,125 154 195 229 279 512,-52.20605214294577,True
+baboon_666,512 -> 666 upsampled,none,cv,ours (official_code),0.0,-52.20605214294577,154,3,154 230 512,-52.20605214294577,True
+baboon_666,512 -> 666 upsampled,none,v,ours (paper),1.724612668377496,-50.481439474568276,154,5,125 154 229 279 512,-50.481439474568276,True
+baboon_666,512 -> 666 upsampled,none,cv,ours (paper),1.724612668377496,-50.481439474568276,154,2,154 512,-50.481439474568276,True
+pashmina,original JPEG,rt,v,authors (reference),0.0,-0.1998772267462433,317,4,317 393 487 560,,
+pashmina,original JPEG,rt,cv,authors (reference),0.0,-0.1998772267462433,490,2,490 561,,
+pashmina,original JPEG,rt,v,ours (official_code),0.28736622671759804,-0.1998772267462433,317,4,317 393 487 560,,
+pashmina,original JPEG,rt,cv,ours (official_code),0.0,-0.1998772267462433,490,2,490 561,,
+pashmina,original JPEG,rt,v,ours (paper),2.7213762316235433,0.3803434847580592,52,0,,,
+pashmina,original JPEG,rt,cv,ours (paper),2.068793296722993,0.9355052272416561,48,0,,,
+pashmina,original JPEG,none,v,authors (reference),0.0,-0.8546637160961953,62,3,62 125 184,,
+pashmina,original JPEG,none,cv,authors (reference),0.0,-0.8546637160961953,59,2,59 186,,
+pashmina,original JPEG,none,v,ours (official_code),0.3652167081829518,-0.8546637160961953,62,3,62 125 184,,
+pashmina,original JPEG,none,cv,ours (official_code),0.28736622671759804,-0.8546637160961953,59,2,59 186,,
+pashmina,original JPEG,none,v,ours (paper),14.507603498228603,-12.611815281851552,54,6,52 54 152 746 748 749,,
+pashmina,original JPEG,none,cv,ours (paper),3.7462142839487287,-0.8815358624964966,748,2,52 748,,
+pashmina_720,resampled JPEG (factor not given),rt,v,authors (reference),0.0,-0.9004212066568704,378,1,378,,
+pashmina_720,resampled JPEG (factor not given),rt,cv,authors (reference),0.0,0.9166198830812824,72,0,,,
+pashmina_720,resampled JPEG (factor not given),rt,v,ours (official_code),0.0,-0.9004212066568704,378,1,378,,
+pashmina_720,resampled JPEG (factor not given),rt,cv,ours (official_code),0.0,0.9166198830812824,72,0,,,
+pashmina_720,resampled JPEG (factor not given),rt,v,ours (paper),2.125628666500738,-0.27559794068436166,668,2,668 680,,
+pashmina_720,resampled JPEG (factor not given),rt,cv,ours (paper),1.5560305542582002,1.3848464204816844,265,0,,,
+pashmina_720,resampled JPEG (factor not given),none,v,authors (reference),0.0,-23.302685683270777,80,7,52 54 80 212 640 666 668,,
+pashmina_720,resampled JPEG (factor not given),none,cv,authors (reference),0.0,-23.302685683270777,80,2,80 640,,
+pashmina_720,resampled JPEG (factor not given),none,v,ours (official_code),0.4352210819572486,-23.302685683270777,80,7,52 54 80 212 640 666 668,,
+pashmina_720,resampled JPEG (factor not given),none,cv,ours (official_code),0.0,-23.302685683270777,80,2,80 640,,
+pashmina_720,resampled JPEG (factor not given),none,v,ours (paper),3.06180675586878,-22.063198289043097,80,8,51 52 54 80 640 666 668 669,,
+pashmina_720,resampled JPEG (factor not given),none,cv,ours (paper),3.0945188715759184,-22.063198289043097,80,3,80 640 672,,
