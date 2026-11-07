@@ -1,0 +1,42 @@
+# Compression study: SAME pipeline and feature definitions on c0 + c23 + c40 copies of the pilot ids.
+# Separate outputs dir so the c0-only pilot results stay untouched. Requires the c23/c40 copies to be
+# downloaded MANUALLY first (nothing is fetched automatically), e.g.
+#   N=10 COMP=c23 sbatch scripts/slurm/download_ffpp.sbatch ; N=10 COMP=c40 sbatch scripts/slurm/download_ffpp.sbatch
+# Levels that are absent are reported by `experiments.py availability` and excluded (limitations ledger).
+dataset:
+  root: data/FaceForensics
+  compressions: [c0, c23, c40]
+  methods: [Deepfakes, Face2Face, FaceSwap, NeuralTextures]
+  expected_pairs: splits
+  splits_dir: configs/ffpp_splits
+  id_subset: ["585", "599", "469", "481", "183", "253", "672", "720", "866", "878"]
+metadata: {decode_check: full}
+sampling:
+  n_frames: 32
+  seed: 2026
+  align_across_compressions: true      # same frame indices at every level (required)
+  manifest_variant: uniform            # iframe only for the separate I-frame study
+faces:
+  detector: mtcnn
+  box_source: original
+  box_reference: c0                    # crop windows detected on c0 originals, reused for c23/c40 -> identical crops
+  enlarge: 1.3
+  boundary: shift
+  output_size: 224
+  targets_per_shard: 1                 # all levels of a target in one shard
+  visualization_dir: visualizations/compression/faces
+resampling:
+  preprocess: rank                     # fixed -> identical feature definition at every level
+  jpeg_suppression: false              #   (the paper's per-compression setting is a different definition)
+  plots: {dir: visualizations/compression/resampling}
+wavelet: {plots: {dir: visualizations/compression/wavelet}}
+spatial: {plots: {dir: visualizations/compression/spatial}}
+colour: {plots: {dir: visualizations/compression/colour}}
+evaluation:
+  run_name: compression
+  plots: {dir: visualizations/compression/evaluation}
+experiments:
+  reference_level: c0
+  plots: {dir: visualizations/compression/experiments}
+outputs:
+  dir: outputs/compression

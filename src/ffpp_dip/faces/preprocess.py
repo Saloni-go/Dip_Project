@@ -49,7 +49,7 @@ def faces_dir(cfg: dict) -> Path:
 
 def preprocess_config_hash(fcfg: dict, manifest_hash: str, detector_version: str) -> str:
     keys = ("detector", "mtcnn", "min_confidence", "select", "box_source", "enlarge", "boundary", "output_size",
-            "interpolation", "targets_per_shard")
+            "interpolation", "targets_per_shard", "box_reference")
     payload = {k: fcfg.get(k) for k in keys} | {"manifest": manifest_hash, "detector_version": detector_version}
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
@@ -79,7 +79,8 @@ def _detect(detector, frames: dict[int, np.ndarray], batch_size: int) -> dict[in
     return out
 
 
-def _process_video(rows: pd.DataFrame, root: Path, detector, fcfg: dict, ref: dict | None, detect: bool):
+def _process_video(rows: pd.DataFrame, root: Path, detector, fcfg: dict, ref: dict | None, detect: bool,
+                   box_label: str = "original"):
     """Return (records, crops, ref_map). ref maps frame_index -> crop source info of the original."""
     rows = rows.sort_values("frame_index")
     rel = rows["rel_path"].iloc[0]
@@ -113,7 +114,11 @@ def _process_video(rows: pd.DataFrame, root: Path, detector, fcfg: dict, ref: di
                 records.append(rec)
                 continue
             face_box, cb = src
-            rec["box_source"] = "original"
+            if cb.x1 > w or cb.y1 > h or cb.x0 < 0 or cb.y0 < 0:
+                rec.update(status="reference_box_out_of_frame", detail=f"window {cb} does not fit {w}x{h}")
+                records.append(rec)
+                continue
+            rec["box_source"] = box_label
             if sel is not None:
                 rec["self_iou_with_crop_source"] = iou(sel.box, face_box)
         else:
@@ -139,27 +144,46 @@ def _process_video(rows: pd.DataFrame, root: Path, detector, fcfg: dict, ref: di
 
 
 def process_targets(manifest: pd.DataFrame, targets, root: Path, detector, fcfg: dict):
+    """box_reference (faces config):
+      per_compression (default) - the original video of EACH compression level is detected on its own
+      <compression>, e.g. c0  - the crop windows detected on the original at that level are reused for
+                                every video of the other levels (same target and frame index), so crops
+                                are spatially identical across compression levels; the original at the
+                                other levels is still run through the detector for QA (self_det_prob, IoU).
+    """
     records, crops = [], []
     box_source = fcfg["box_source"]
     qa = bool(fcfg.get("detect_on_manipulated", True))
+    ref_comp = fcfg.get("box_reference", "per_compression")
+    ref_comp = None if ref_comp in (None, "per_compression") else ref_comp
     for target in targets:
         tm = manifest[manifest["target_id"] == target]
-        for _, cm in tm.groupby("compression", sort=True):
+        comps = sorted(tm["compression"].unique(), key=lambda c: (c != ref_comp, c))
+        ref_by_comp: dict = {}
+        for comp in comps:
+            cm = tm[tm["compression"] == comp]
+            cross = ref_comp is not None and comp != ref_comp and ref_comp in ref_by_comp and box_source == "original"
             orig = cm[cm["role"] == "original"]
-            ref = None
+            ref = ref_by_comp[ref_comp] if cross else None
             for rel, vm in [(r, g) for r, g in orig.groupby("rel_path")] + \
                            [(r, g) for r, g in cm[cm["role"] == "manipulated"].groupby("rel_path", sort=True)]:
                 is_orig = vm["role"].iloc[0] == "original"
-                use_ref = None if (is_orig or box_source == "self") else (ref or {})
+                if cross:
+                    use_ref, label = ref, f"reference_{ref_comp}"
+                else:
+                    use_ref = None if (is_orig or box_source == "self") else (ref or {})
+                    label = "original"
                 recs, cr, ref_map = _process_video(vm, root, detector, fcfg, use_ref,
-                                                   detect=is_orig or box_source == "self" or qa)
+                                                   detect=is_orig or box_source == "self" or qa, box_label=label)
                 for rec in recs:
                     if rec["shard_row"] >= 0:
                         rec["shard_row"] += len(crops)
                 crops.extend(cr)
                 records.extend(recs)
-                if is_orig:
+                if is_orig and not cross:
                     ref = ref_map
+            if not cross:
+                ref_by_comp[comp] = ref
     size = int(fcfg["output_size"])
     arr = np.stack(crops) if crops else np.zeros((0, size, size, 3), np.uint8)
     return pd.DataFrame(records).reindex(columns=META_COLUMNS), arr
@@ -210,10 +234,18 @@ def run_preprocess(cfg: dict, detector=None, max_targets: int | None = None, pro
     P = output_paths(cfg)
     if not P["manifest"].is_file():
         raise FileNotFoundError(f"{P['manifest']} missing - run prepare_dataset.py first")
-    manifest = read_table(P["manifest"])
+    variant = cfg["sampling"].get("manifest_variant", "uniform")
+    mpath = P["manifest"] if variant == "uniform" else P["manifest"].with_name(f"frame_manifest_{variant}.parquet")
+    if not mpath.is_file():
+        raise FileNotFoundError(f"{mpath} missing (sampling.manifest_variant={variant})")
+    manifest = read_table(mpath)
     if max_targets:
         manifest = manifest[manifest["target_id"].isin(sorted(manifest["target_id"].unique())[:max_targets])]
-    mhash = json.loads(P["manifest_meta"].read_text())["content_sha256"] if P["manifest_meta"].is_file() else "?"
+    if variant != "uniform":
+        from ..utils.io import df_content_hash
+        mhash = f"{variant}:{df_content_hash(manifest)}"
+    else:
+        mhash = json.loads(P["manifest_meta"].read_text())["content_sha256"] if P["manifest_meta"].is_file() else "?"
     root, out = dataset_root(cfg), faces_dir(cfg)
     shards = assign_shards(manifest, int(fcfg["targets_per_shard"]))
     det_version = getattr(detector, "version", None) if detector else None
