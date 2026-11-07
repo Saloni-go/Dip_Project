@@ -1,0 +1,129 @@
+# Resampling branch: spectral correlation with a contrario false-alarm control
+
+Reference: Y. Li, Q. Bammey, M. Gardella, T. Nikoukhah, R. Grompone von Gioi, M. Colom, J.-M. Morel,
+*Image Resampling Detection via Spectral Correlation with False Alarm Control*, TechRxiv preprint,
+19 March 2025, doi:10.36227/techrxiv.174235422.29936668/v1. Authors' reference code:
+https://github.com/li-yanhao/ird (GPL-3.0; read for parameters, not copied).
+
+## 1. Why the method works (paper Sec. II)
+
+Resampling a signal of M samples to N samples by an interpolating filter phi gives (Theorem 1, Eq. 6)
+
+    v~_n = M * sum_{z in Z} c_{zN+n}(phi) * u~_{zN+n}
+
+so the output spectrum is an N-periodization of the M-periodic input spectrum, weighted by the
+slowly varying Fourier coefficients of phi. Frequency components separated by kM (mod N) are built
+from the same input components and become correlated (Theorem 3, Eq. 10-12); the correlation is
+non-negligible only for |k| = 1. For one realisation, the correlation of two small *segments*
+(patches) separated by kM is measurable (Eq. 13-14). In 2-D the same holds per axis: patches
+separated by +-M1 (mod N1) rows (or +-M2 (mod N2) columns) are correlated. Natural images are not
+white noise, and their content also correlates patches, hence a content-suppressing preprocessing.
+
+## 2. Algorithm and paper-to-code map
+
+| # | Step | Paper | Code |
+|---|---|---|---|
+| 0 | Greyscale | Sec. IV ("experiments ... on greyscale images") | `preprocess.luminance` (Y = 0.299R + 0.587G + 0.114B, reference `misc.py`) |
+| 1a | Content suppression: rank transform, 7x7 | Sec. III-B Eq. 21, App. F | `preprocess.rank_transform` |
+| 1b | Content suppression: TV residual (Chambolle, lambda = 1) | Sec. III-B, ref. [15], App. F | `preprocess.tv_residual` |
+| 1c | Choice: rank for uncompressed, TV for JPEG | Sec. III-B, IV-A | `ResamplingDetector.preprocess_method` |
+| 2 | 2-D DFT of the residual | Eq. 1 | `spectral.spectrum` |
+| 3 | Non-overlapping patches P_i of size l1 x l2 | Sec. III-A | `spectral.patch_grid`, `correlations_all_distances` |
+| 4 | Patch Q_i(d) shifted by d along the axis (mod N1) | Sec. III-A | `np.roll(spec, -d, axis=0)` in `correlations_all_distances` |
+| 5 | Complex Pearson correlation, rho = abs(corr) | Eq. 15, Eq. S68 | `spectral.correlations_all_distances` |
+| 6 | Local maximum test over [[d-r, d+r]], count k(d) | Eq. 16, Alg. 1 | `nfa.count_maxima_paper` |
+| 7 | H0: k(d) ~ Bin(#P, 1/(2r+1)) | Eq. 19 | `nfa.nfa_paper` |
+| 8 | NFA(d) = #C * B(k(d), #P, 1/(2r+1)), C = [[r+1, N1-r-1]] | Eq. 17-20 | `nfa.nfa_paper`, `nfa.binomial_tail` |
+| 9 | JPEG distances kN1/8 excluded from C and from validation windows | Sec. III-C | `nfa.excluded_integer_distances`, `count_maxima_paper(excluded=...)` |
+| 10 | Post-suppression of distances within +-3 of kN1/8 | Sec. III-C | `nfa.nfa_paper(post_suppress=3)` |
+| 11 | Second axis by transposition | Sec. III-A ("the application to the other axis analogous") | `ResamplingDetector.detect` |
+| 12 | Bidirectional cross validation, Eq. 23 | Sec. III-D | `crossval.cross_validate_paper` |
+| 13 | Decision: resampled if some NFA(d) < epsilon | Sec. III-A | `features.summarize` (`detected_eps`) |
+| 14 | Candidate original sizes {+-d + kN1} | Sec. III-A (last paragraph) | `detector.candidate_original_sizes` |
+| 15 | Expected distances +-M mod N (and +-1, App. E) | Sec. III-A, App. E | `detector.expected_distances` |
+
+### Formulas as implemented
+
+Rank transform (Eq. 21): `R(x) = sum_{x' in 7x7(x)} 1{I(x') < I(x)}`.
+
+TV residual ([15], option "fixed lambda"): `p <- (p + dt grad(div p - lambda f)) / (1 + dt |grad(div p - lambda f)|)`
+until `max |p_new - p| < 1e-3`, `dt = 0.248`; `u = f - div p / lambda`; residual `f - u`.
+
+Correlation (Eq. 15): `corr(x, y) = <x - m(x), y - m(y)> / (||x - m(x)|| ||y - m(y)||)`, `<x, y> = sum x_i conj(y_i)`.
+
+Maxima count (Eq. 16): `k(d) = #{ i : rho(P_i, d) = max_{d' in [[d-r, d+r]]} rho(P_i, d') }`.
+
+NFA (Eq. 20): `NFA(d) = (N1 - 2r - 1) * sum_{j=k(d)}^{#P} C(#P, j) (1/(2r+1))^j (1 - 1/(2r+1))^(#P-j)`.
+
+Cross validation (Eq. 23): `NFA1_valid(d1) = max( NFA1(d1), min_{ |x/N2 - d1/N1| < beta } NFA2(x) )`.
+
+## 3. Parameters
+
+| Parameter | Value | Source |
+|---|---|---|
+| rank neighbourhood | 7 x 7 | paper App. F |
+| TV lambda | 1 | paper App. F |
+| TV dt, tolerance | 0.248, 1e-3 | ref. [15] IPOL code shipped with the reference implementation |
+| patch size l | round(0.10 N) per axis | **not in the paper** - reference code `WINDOW_RATIO = 0.10` |
+| r | 20 | **not in the paper** - reference code `NB_NEIGHBOR = 20` |
+| beta | 0.005 | **not in the paper** - reference code `TOL_RATIO = 0.005` |
+| JPEG block | 8, post-suppression +-3 | paper Sec. III-C |
+| epsilon | 1 (a contrario default) | paper Sec. III-A |
+| reference thresholds log10 NFA | rank -5, tv -7, none -17 | reference code `LOG_THRESHOLDS`; paper Tab. VIII gives the 1%-FPR values on 600x600 Raise-1k images (rank 1.4e-5, TV 2.2e-7 ... 1.8e-6) |
+
+## 4. Ambiguities and differences between paper and reference code
+
+`variant: paper` (default) follows the paper wherever it is explicit. `variant: official_code`
+reproduces the reference implementation for cross-checking. Nothing is simplified in either.
+
+| # | Point | Paper | Reference code | Implemented (paper variant) |
+|---|---|---|---|---|
+| A1 | Ordering of complex correlations | Eq. 15 gives a complex value; Eq. 16 takes a max without defining the order | modulus abs(corr) | modulus (only sourced choice) - both variants |
+| A2 | Local maximum | "=" max of the window (ties count) | strictly greater than r neighbours on each side | ties count (paper) |
+| A3 | Binomial tail | B(k,n,p) = P(X >= k) (Eq. 20) | `binom.sf(k)` = P(X > k) | P(X >= k) (paper) |
+| A4 | Number of tests | #C = N1 - 2r - 1 | number of computed distances | #C = number of tested distances (paper) |
+| A5 | JPEG distances | kN1/8, k = 1..7, removed from C and windows; then +-3 suppression | multiples of N1/16, removed per patch by nullifying 3 local-minimum-bounded segments | paper rule; for non-integer kN1/8 the integer distances within 0.5 are removed (paper silent) |
+| A6 | Validation window with exclusions | "exclude ... from the intervals" | r nearest valid neighbours | r nearest valid neighbours, so p = 1/(2r+1) stays exact |
+| A7 | Post-suppression scope | applied to distances already below epsilon | (not separate) | applied to all of them; identical decisions for every epsilon |
+| A8 | Rank ties | strict "<" | ties add 0.5 | strict (paper); code variant uses 0.5 |
+| A9 | Rank border | not specified | 3-pixel frame left at 0 | 0 frame (both variants; only sourced choice) |
+| A10 | TV input | residual of the image | image truncated to uint8 before denoising | float image (no truncation) - minor deviation |
+| A11 | TV stopping | [15]: until tolerance | no cap | tolerance + safety cap 5000 iterations (logged if reached) |
+| A12 | Patch size, r, beta | not given | 0.10 N, 20, 0.005 | reference-code values |
+| A13 | DFT normalisation | Eq. 1 (1/N) | orthonormal | orthonormal; correlations are scale invariant, no effect |
+
+## 5. Application to FaceForensics++ (our extension, not part of the paper)
+
+* **Native crops.** The detector runs on the square crop window cut from the decoded frame at its
+  original resolution. The 224 x 224 crops used by the other branches are *resized*, i.e. resampled,
+  so every real and fake crop would show resampling traces of the resize itself. Padded crops are skipped.
+* **Positive control.** The same detector on the stored 224 crops must find d = +-crop_side mod 224
+  (`lognfa_at_expected`, `d_star_is_expected`). This checks the implementation on face images.
+* **Compression.** c0 (lossless H.264) is treated as uncompressed: rank transform, no JPEG handling.
+  For c23/c40 the paper's JPEG-compressed setting (TV residual + suppression of kN/8 distances) is
+  applied because H.264 also uses block transforms (4x4/8x8) with a deblocking filter. **The paper
+  only studies JPEG**; this transfer is an assumption, configurable with `jpeg_suppression`.
+* **What a detection means here.** FaceSwap/Deepfakes/NeuralTextures/Face2Face render a face and
+  warp/blend it into the target frame; warping is a non-uniform resampling of part of the crop. The
+  paper's detector is global (whole analysed image) and assumes uniform, aspect-preserving
+  resampling, so it measures whether *the crop as a whole* carries a spectral-correlation trace.
+  Results are reported both as decisions and as continuous measurements (min log10 NFA, maxima
+  shares) because the paper's thresholds were calibrated on 600 x 600 natural images, not face crops.
+* Crop sizes vary (about 150-400 px): N, #P and #C differ per crop; NFA already accounts for this.
+
+## 6. Outputs
+
+`<outputs.dir>/resampling/`: `shards/shard_XXXXX.parquet` (per crop, columns `rs_<source>_<stat>`,
+see `resampling/features.py`), `shards/shard_XXXXX.npz` (log10 NFA curves `lognfa_<source>_<axis>`
+with `_offsets`), `features.parquet`, `summary.json`, `comparison/` (`comparison_frame.csv`,
+`comparison_video.csv`, `detection_rates.csv`, `mcnemar.csv`, `positive_control.csv`).
+
+## 7. Faithfulness statement
+
+All steps of the paper's detection method (Fig. 7) are implemented: content suppression (both
+filters), DFT, non-overlapping spectral patches, complex Pearson correlation, local-maximum
+counting, binomial NFA, JPEG-distance exclusion and suppression, and bidirectional cross validation.
+Not implemented: nothing from the detection method. Parameters missing from the paper come from the
+authors' code (Sec. 3). Every point where we had to choose is listed in Sec. 4. The code has not
+yet been run against the authors' implementation; a numerical comparison on their example images
+(`img/baboon.png`, `img/baboon_666.png`) is the planned check.

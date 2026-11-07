@@ -90,6 +90,30 @@ DEFAULTS: dict[str, Any] = {
                                        ["gradmag", "ori_coherence"]],
                   "heatmap_stats": ["energy", "abs_mean", "kurtosis"]},
     },
+    "resampling": {
+        "variant": "paper",               # paper | official_code (reference implementation behaviour)
+        "sources": ["native", "control"], # native = original-resolution crop window; control = 224 crops (known resize)
+        "preprocess": "auto",             # auto: rank for c0, tv for c23/c40 (paper Sec. III-B/IV-A) | rank | tv | none
+        "rank_half_size": 3,              # 7x7 neighbourhood (paper App. F)
+        "tv_lambda": 1.0,                 # paper App. F
+        "tv_dt": 0.248,                   # IPOL Chambolle code [15]
+        "tv_tolerance": 0.001,            # IPOL Chambolle code [15]
+        "tv_max_iter": 5000,              # safeguard (not in [15])
+        "patch_ratio": 0.10,              # l = round(0.10 N), reference code WINDOW_RATIO
+        "r": 20,                          # local-maximum half range, reference code NB_NEIGHBOR
+        "directions": "both",
+        "cross_validation": True,         # paper Sec. III-D
+        "beta": 0.005,                    # reference code TOL_RATIO
+        "jpeg_suppression": "auto",       # auto: off for c0, on for c23/c40 (H.264 extension - see docs) | true | false
+        "jpeg_block": 8,                  # paper Sec. III-C
+        "jpeg_post_suppress": 3,          # paper Sec. III-C
+        "epsilon": 1.0,                   # a contrario default
+        "reference_log_thresholds": {"rank": -5.0, "tv": -7.0, "none": -17.0},  # reference code LOG_THRESHOLDS
+        "store_curves": True,
+        "workers": "auto",
+        "compare": {"levels": ["frame", "video"], "fdr_alpha": 0.05},
+        "plots": {"dir": "visualizations/resampling", "n_examples": 1, "seed": 0},
+    },
     "outputs": {"dir": "outputs/prep"},
     "logging": {"dir": "logs", "level": "INFO"},
 }
@@ -156,5 +180,11 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("spatial.channels must be a non-empty subset of Y, R, G, B")
     if int(sp["n_levels"]) < 1 or int(sp["sobel_ksize"]) not in (1, 3, 5, 7) or int(sp["laplacian_ksize"]) not in (1, 3, 5):
         raise ValueError("invalid spatial.n_levels / sobel_ksize / laplacian_ksize")
+    rs = cfg["resampling"]
+    if rs["variant"] not in ("paper", "official_code") or rs["preprocess"] not in ("auto", "rank", "tv", "none") \
+            or rs["directions"] not in ("both", "v", "h") or not set(rs["sources"]) <= {"native", "control"}:
+        raise ValueError("invalid resampling.variant / preprocess / directions / sources")
+    if not 0 < float(rs["patch_ratio"]) < 0.5 or int(rs["r"]) < 1 or float(rs["epsilon"]) <= 0:
+        raise ValueError("invalid resampling.patch_ratio / r / epsilon")
     if cfg["metadata"]["decode_check"] not in ("none", "first", "full"):
         raise ValueError("metadata.decode_check must be one of none|first|full")

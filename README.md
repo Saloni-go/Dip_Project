@@ -176,6 +176,19 @@ localisation network, no classifier. Definitions: [`docs/spatial_features.md`](d
 CONFIG=configs/pilot.yaml sbatch scripts/slurm/spatial_analysis.sbatch          # extract -> compare -> plot
 ```
 
+## Analysis branch 3 - resampling artifacts (spectral correlation + NFA)
+
+Li et al. (2025): content suppression (rank transform / TV residual) -> DFT -> correlations of
+non-overlapping spectral patches at every distance -> local-maximum counts -> binomial NFA ->
+JPEG-distance suppression -> bidirectional cross validation. Applied to **native-resolution** crop
+windows (the 224 resize is itself a resampling; the 224 crops serve as a positive control).
+Paper-to-code map, parameters and every ambiguity: [`docs/resampling_method.md`](docs/resampling_method.md).
+
+```bash
+CONFIG=configs/pilot.yaml sbatch scripts/slurm/resampling_analysis.sbatch
+python scripts/resampling_analysis.py detect --image img.png --config configs/pilot.yaml   # one image
+```
+
 ## Running on ADA (always via SLURM, from the repo root)
 
 ```bash
