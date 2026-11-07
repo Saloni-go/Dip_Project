@@ -134,6 +134,21 @@ DEFAULTS: dict[str, Any] = {
                   "distributions": [["raw", "std"], ["hp", "energy"], ["hp", "hist_entropy"]],
                   "hist_distance": "js"},
     },
+    "evaluation": {
+        "run_name": "main",
+        "families": ["wavelet", "spatial", "resampling", "colour"],
+        "compressions": None,             # None = every compression level present in the branch outputs
+        "exclude_patterns": [r"^rs_.*_(status|preproc|error)$",
+                             r"^rs_.*_(N_v|N_h|n_patches|n_tests_[vh]|tv_iterations|jpeg_handling)$",
+                             r"^rs_.*_d_star_", r"^rs_control_"],
+        "inference": {"n_permutations": 10000, "exact_max": 16, "n_bootstrap": 2000, "ci_level": 0.95,
+                      "ovl_bins": 50, "mixed_model": False, "seed": 2026},
+        "multiple_testing": {"p_column": "p_signflip_video", "methods": ["bh", "by", "holm"],
+                             "scopes": ["primary", "global"]},
+        "interpretation": {"alpha": 0.05, "magnitude_thresholds": [0.2, 0.5, 0.8], "min_videos": 5,
+                           "ovl_high": 0.8, "attenuation_flag": 0.5, "shortlist_k": 12, "redundancy_rho": 0.9},
+        "plots": {"dir": "visualizations/evaluation", "n_feature_plots": 6},
+    },
     "outputs": {"dir": "outputs/prep"},
     "logging": {"dir": "logs", "level": "INFO"},
 }

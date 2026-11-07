@@ -200,6 +200,19 @@ Conventions and definitions: [`docs/colour_features.md`](docs/colour_features.md
 CONFIG=configs/pilot.yaml sbatch scripts/slurm/colour_analysis.sbatch
 ```
 
+## Integrated statistical evaluation
+
+`src/ffpp_dip/evaluation/` reads the four branch `features.parquet` files, builds a common long
+table (one row per crop x feature, with video, pair and frame identities), computes descriptive
+statistics, and compares real vs each manipulation **at the video-pair level** (exact sign-flip
+permutation test, cluster bootstrap CIs, ICC/design effect; frame-level naive tests only for reference),
+with BH/BY/Holm corrections, method and compression heterogeneity, rule-based interpretation labels,
+and plots generated from saved results. Methodology and limitations: [`docs/statistics_methodology.md`](docs/statistics_methodology.md).
+
+```bash
+CONFIG=configs/pilot.yaml sbatch scripts/slurm/statistical_analysis.sbatch      # integrate -> analyze -> plot
+```
+
 ## Running on ADA (always via SLURM, from the repo root)
 
 ```bash
