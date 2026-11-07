@@ -127,3 +127,20 @@ Not implemented: nothing from the detection method. Parameters missing from the 
 authors' code (Sec. 3). Every point where we had to choose is listed in Sec. 4. The code has not
 yet been run against the authors' implementation; a numerical comparison on their example images
 (`img/baboon.png`, `img/baboon_666.png`) is the planned check.
+
+## 8. Decisions taken (2026-11-07)
+
+1. **c23 / c40 (H.264).** Use the paper's JPEG setting: TV residual + exclusion/suppression of the
+   kN/8 distances (`preprocess: auto`, `jpeg_suppression: auto`). Reason: H.264 uses 4x4/8x8 block
+   transforms whose grid produces spectral peaks at multiples of N/8 (and N/4 = 2N/8, already
+   included); without suppression these would be counted as resampling in every compressed crop.
+   Recorded per crop (`rs_<source>_jpeg_handling`). Main analysis is on c0, where it is off.
+2. **Thresholds.** Report three things: decisions at epsilon = 1 (the a contrario default, the only
+   threshold that does not depend on calibration data), decisions at the reference code's
+   thresholds (labelled as uncalibrated for face crops), and the continuous min log10 NFA. Real-vs-
+   fake conclusions rest on the paired comparison of the continuous values and on McNemar tests.
+3. **Cross-check with the reference implementation.** Deferred to the testing phase:
+   `scripts/validate_resampling_vs_reference.py` runs the authors' code (separate env `ird-ref`,
+   outside the repo) and ours on their example images. Acceptance: `official_code` variant within
+   numerical tolerance of the reference; `paper` variant may differ only through the documented
+   points A2-A8 and must detect the same distances on `baboon_666.png` (+-512 mod 666 = 154 / 512).

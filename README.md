@@ -233,7 +233,7 @@ mismatch, unexpected files and names. Each synthetic frame encodes its own index
 tests verify that every manifest row decodes to exactly the requested frame for both the
 original and the manipulated video.
 
-## Next phases (not started)
+## Next phases
 
 1. Pilot download (10 target ids, c0) after access approval -> run `prepare_dataset` and
    confirm directory names, pairing and frame counts on real data.
