@@ -1,0 +1,22 @@
+# Haar wavelet branch (merge into a dataset config such as configs/pilot.yaml).
+wavelet:
+  wavelet: haar                 # Marini et al. (2026): one-level 2D Haar DWT per RGB channel
+  level: 1
+  mode: periodization           # 224x224 -> 4 x 112x112 per channel, 12 sub-bands per crop
+  scale: uint8                  # coefficients in 0-255 intensity units (unit = divide by 255)
+  hist_bins: 128
+  detail_hist_range: 64.0       # fixed detail histogram range [-64, 64]; LL uses [0, 510]
+  near_zero_threshold: 1.0
+  percentiles: [1, 5, 25, 50, 75, 95, 99]
+  chunk_size: 128
+  accumulate_maps: true         # mean |coef| and paired |fake|-|real| maps
+  compare:
+    levels: [frame, video]      # video = frames averaged per target video (conservative)
+    fdr_alpha: 0.05
+    top_k: 15
+  plots:
+    dir: visualizations/wavelet
+    n_examples: 2               # example decompositions per manipulation method
+    seed: 0
+    distribution_stats: [energy, abs_mean, kurtosis, hist_entropy]
+    heatmap_stats: [energy, abs_mean, kurtosis]

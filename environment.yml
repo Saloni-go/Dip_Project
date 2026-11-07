@@ -1,0 +1,17 @@
+# Exact spec used to create ~/miniforge3/envs/dip-ffpp on ADA (2026-11-07).
+name: dip-ffpp
+channels: [conda-forge]
+dependencies:
+  - python=3.11
+  - numpy=1.26.4
+  - scipy=1.13.1
+  - opencv=4.10.0        # pulls ffmpeg/ffprobe 7.1 into the env
+  - pywavelets=1.6.0
+  - scikit-image=0.24.0
+  - pandas=2.2.2
+  - pyarrow=16.1.0
+  - matplotlib=3.9.2
+  - seaborn=0.13.2
+  - pyyaml=6.0.2
+  - tqdm=4.66.5
+  - pytest=8.3.3

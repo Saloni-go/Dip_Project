@@ -1,0 +1,13 @@
+severity,code,compression,category,target_id,rel_path,detail
+warning,unexpected_name,c0,original,,original_sequences/youtube/raw/videos/abc.mp4,original name 'abc' is not a 3-digit id such as '000'
+warning,unexpected_file,c0,original,,original_sequences/youtube/raw/videos/notes.txt,extension .txt
+error,missing_directory,c0,NeuralTextures,,,"none of: manipulated_sequences/NeuralTextures/raw/videos, manipulated_sequences/NeuralTextures/c0/videos"
+error,duplicate_id,c0,Deepfakes,000,,manipulated_sequences/Deepfakes/raw/videos/000_001.mp4; manipulated_sequences/Deepfakes/raw/videos/000_002.mp4
+error,missing_original,c0,original,003,,expected 003.mp4
+error,orphan_manipulated,c0,Deepfakes,003,manipulated_sequences/Deepfakes/raw/videos/003_002.mp4,no original target video
+error,missing_manipulated,c0,Deepfakes,005,,expected 005_004.mp4
+error,missing_manipulated,c0,Face2Face,002,,expected 002_003.mp4
+error,missing_manipulated,c0,Face2Face,003,,expected 003_002.mp4
+error,missing_manipulated,c0,Face2Face,004,,expected 004_005.mp4
+error,missing_manipulated,c0,FaceSwap,003,,expected 003_002.mp4
+error,missing_manipulated,c0,FaceSwap,004,,expected 004_005.mp4

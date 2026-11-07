@@ -1,0 +1,16 @@
+sample_id,match_key,role,method,target_id,frame_index,status,detail,n_faces,det_prob,rel_path
+c0/original/001/000004,c0/001/000004,original,original,001,4,no_face,"0 detections, none >= 0.9",0,,original_sequences/youtube/raw/videos/001.mp4
+c0/original/001/000007,c0/001/000007,original,original,001,7,no_face,"0 detections, none >= 0.9",0,,original_sequences/youtube/raw/videos/001.mp4
+c0/original/001/000010,c0/001/000010,original,original,001,10,no_face,"0 detections, none >= 0.9",0,,original_sequences/youtube/raw/videos/001.mp4
+c0/Deepfakes/001/000004,c0/001/000004,manipulated,Deepfakes,001,4,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/Deepfakes/raw/videos/001_000.mp4
+c0/Deepfakes/001/000007,c0/001/000007,manipulated,Deepfakes,001,7,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/Deepfakes/raw/videos/001_000.mp4
+c0/Deepfakes/001/000010,c0/001/000010,manipulated,Deepfakes,001,10,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/Deepfakes/raw/videos/001_000.mp4
+c0/Face2Face/001/000004,c0/001/000004,manipulated,Face2Face,001,4,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/Face2Face/raw/videos/001_000.mp4
+c0/Face2Face/001/000007,c0/001/000007,manipulated,Face2Face,001,7,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/Face2Face/raw/videos/001_000.mp4
+c0/Face2Face/001/000010,c0/001/000010,manipulated,Face2Face,001,10,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/Face2Face/raw/videos/001_000.mp4
+c0/FaceSwap/001/000004,c0/001/000004,manipulated,FaceSwap,001,4,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/FaceSwap/raw/videos/001_000.mp4
+c0/FaceSwap/001/000007,c0/001/000007,manipulated,FaceSwap,001,7,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/FaceSwap/raw/videos/001_000.mp4
+c0/FaceSwap/001/000010,c0/001/000010,manipulated,FaceSwap,001,10,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/FaceSwap/raw/videos/001_000.mp4
+c0/NeuralTextures/001/000004,c0/001/000004,manipulated,NeuralTextures,001,4,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/NeuralTextures/raw/videos/001_000.mp4
+c0/NeuralTextures/001/000007,c0/001/000007,manipulated,NeuralTextures,001,7,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/NeuralTextures/raw/videos/001_000.mp4
+c0/NeuralTextures/001/000010,c0/001/000010,manipulated,NeuralTextures,001,10,no_reference_box,no usable crop on the original frame,1,0.99,manipulated_sequences/NeuralTextures/raw/videos/001_000.mp4

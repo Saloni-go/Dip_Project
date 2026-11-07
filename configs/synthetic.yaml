@@ -1,0 +1,9 @@
+# Used by scripts/slurm/synthetic_demo.sbatch (root/out are passed on the command line).
+dataset:
+  compressions: [c0]
+  expected_pairs: [["000", "001"], ["002", "003"], ["004", "005"]]
+metadata:
+  decode_check: full
+sampling:
+  n_frames: 8
+  seed: 2026

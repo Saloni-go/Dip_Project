@@ -1,0 +1,30 @@
+# FaceForensics++ dataset preparation (relative paths resolve against ~/Dip_Project).
+dataset:
+  root: data/FaceForensics          # data -> /share1/saloni.goyal/dip_ffpp/data (not downloaded yet)
+  compressions: [c0]                # c0 is stored as "raw/" on disk; add c23, c40 for the compression study
+  methods: [Deepfakes, Face2Face, FaceSwap, NeuralTextures]
+  expected_pairs: splits            # official splits -> expected <target>_<source> names; "none" = trust disk
+  splits_dir: configs/ffpp_splits
+  id_subset: null                   # e.g. ["000", "001"] to restrict to pilot target ids
+  video_extensions: [.mp4]
+
+metadata:
+  use_ffprobe: true
+  decode_check: first               # none | first | full (full = exact frame count, decodes everything)
+  workers: auto                     # auto = $SLURM_CPUS_PER_TASK (1 outside SLURM)
+
+sampling:
+  strategy: uniform
+  n_frames: 32                      # frames per target id (shared by original + all its fakes)
+  margin_frames: 0                  # skip this many frames at both ends
+  jitter: false                     # true = one seeded random frame per uniform bin
+  seed: 2026
+  align_across_compressions: true   # same frame indices at c0/c23/c40
+  write_csv: true                   # parquet is always written
+
+outputs:
+  dir: outputs/prep                 # outputs -> /share1/saloni.goyal/dip_ffpp/outputs
+
+logging:
+  dir: logs
+  level: INFO

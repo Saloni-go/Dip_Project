@@ -1,0 +1,21 @@
+rel_path,readable,decodable,cv_opened,n_frames,n_frames_source,fps,width,height,duration_s,codec,pix_fmt,bit_rate,container,n_frames_header_cv,n_frames_ffprobe,n_frames_decoded,fps_cv,fps_ffprobe,fourcc_cv,ffprobe_ok,size_bytes,decode_check,error
+original_sequences/youtube/raw/videos/000.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19370.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3874,full,
+original_sequences/youtube/raw/videos/001.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19120.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3824,full,
+original_sequences/youtube/raw/videos/002.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19130.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3826,full,
+original_sequences/youtube/raw/videos/004.mp4,False,False,False,,,,,,,,,,,,,,,,,False,4096,full,"OpenCV could not open the file; [mov,mp4,m4a,3gp,3g2,mj2 @ 0x55ba77547a80] moov atom not found
+/tmp/ffpp_demo_62870_bzpT/FaceForensics/original_sequences/youtube/raw/videos/004.mp4: Invalid data found when processing input"
+original_sequences/youtube/raw/videos/005.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19225.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3845,full,
+manipulated_sequences/Deepfakes/raw/videos/000_001.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19135.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3827,full,
+manipulated_sequences/Deepfakes/raw/videos/000_002.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19270.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3854,full,
+manipulated_sequences/Deepfakes/raw/videos/001_000.mp4,True,True,True,36.0,decoded,25.0,160.0,96.0,1.44,mpeg4,yuv420p,18172.0,"mov,mp4,m4a,3gp,3g2,mj2",36.0,36.0,36.0,25.0,25.0,FMP4,True,3271,full,
+manipulated_sequences/Deepfakes/raw/videos/002_003.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19135.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3827,full,
+manipulated_sequences/Deepfakes/raw/videos/003_002.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19135.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3827,full,
+manipulated_sequences/Deepfakes/raw/videos/004_005.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19330.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3866,full,
+manipulated_sequences/Face2Face/raw/videos/000_001.mp4,False,False,False,,,,,,,,,,,,,,,,,False,1549,full,"OpenCV could not open the file; [mov,mp4,m4a,3gp,3g2,mj2 @ 0x55c73d7bbb00] moov atom not found
+/tmp/ffpp_demo_62870_bzpT/FaceForensics/manipulated_sequences/Face2Face/raw/videos/000_001.mp4: Invalid data found when processing input"
+manipulated_sequences/Face2Face/raw/videos/001_000.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19270.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3854,full,
+manipulated_sequences/Face2Face/raw/videos/005_004.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19380.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3876,full,
+manipulated_sequences/FaceSwap/raw/videos/000_001.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19135.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3827,full,
+manipulated_sequences/FaceSwap/raw/videos/001_000.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19270.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3854,full,
+manipulated_sequences/FaceSwap/raw/videos/002_003.mp4,True,True,True,40.0,decoded,25.0,128.0,96.0,1.6,mpeg4,yuv420p,21795.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,4359,full,
+manipulated_sequences/FaceSwap/raw/videos/005_004.mp4,True,True,True,40.0,decoded,25.0,160.0,96.0,1.6,mpeg4,yuv420p,19135.0,"mov,mp4,m4a,3gp,3g2,mj2",40.0,40.0,40.0,25.0,25.0,FMP4,True,3827,full,
