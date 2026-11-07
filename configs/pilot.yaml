@@ -96,3 +96,26 @@ resampling:
   workers: auto
   compare: {levels: [frame, video], fdr_alpha: 0.05}
   plots: {dir: visualizations/pilot/resampling, n_examples: 1, seed: 0}
+
+colour:
+  luminance_channels: [Y, L, V]          # add Y709 for the paper's Eq. (1) weights
+  chrominance_channels: [Cb, Cr, a, b, H, S]
+  rgb_channels: [R, G, B]
+  precision: uint8                       # OpenCV 8-bit path (as in the paper); float = no rounding
+  stat_border: 2
+  hist_bins: 64
+  hp_hist_range: 64.0
+  percentiles: [1, 5, 25, 50, 75, 95, 99]
+  hue_mode: paper                        # circular adds a wrap-aware hue residual
+  hue_min_saturation: 20.0
+  chunk_size: 64
+  accumulate_maps: true
+  map_channels: [Y, Cb, Cr]
+  compare: {levels: [frame, video], fdr_alpha: 0.05}
+  plots:
+    dir: visualizations/pilot/colour
+    n_examples: 1
+    seed: 0
+    heatmaps: [[raw, mean], [raw, std], [hp, energy], [hp, kurtosis]]
+    distributions: [[raw, std], [hp, energy], [hp, hist_entropy]]
+    hist_distance: js
