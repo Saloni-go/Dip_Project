@@ -6,6 +6,7 @@
 #SBATCH --mem=2G
 #SBATCH --time=04:00:00
 #SBATCH --output=logs/%x_%j.out
+# DEPRECATED on ADA: compute nodes cannot see /share1. Use scripts/download_ffpp_login.sh on the login node.
 # Official FF++ download (script from the FF++ authors, kept outside the repo).
 #   N=10 COMP=raw sbatch scripts/slurm/download_ffpp.sbatch
 # Re-submitting resumes: the official script skips files that already exist.

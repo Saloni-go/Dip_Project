@@ -8,6 +8,7 @@
 #SBATCH --output=logs/%x_%j.out
 # Runs the full preparation pipeline on a synthetic tree in node-local /tmp and
 # copies the resulting example tables to docs/examples/. The tree is deleted afterwards.
+export STAGE=0   # tests use node-local /tmp only
 source scripts/slurm/_env.sh
 WORK="$(mktemp -d /tmp/ffpp_demo_${SLURM_JOB_ID:-x}_XXXX)"
 trap 'rm -rf "$WORK"' EXIT

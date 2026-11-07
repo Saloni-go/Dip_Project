@@ -7,6 +7,7 @@
 #SBATCH --time=00:30:00
 #SBATCH --output=logs/%x_%j.out
 # Submit from the repo root:  sbatch scripts/slurm/run_tests.sbatch
+export STAGE=0   # tests use node-local /tmp only
 source scripts/slurm/_env.sh
 export TMPDIR="$(mktemp -d /tmp/ffpp_tests_${SLURM_JOB_ID:-x}_XXXX)"
 trap 'rm -rf "$TMPDIR"' EXIT
