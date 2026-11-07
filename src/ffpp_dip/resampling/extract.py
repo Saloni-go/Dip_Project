@@ -39,7 +39,7 @@ from .features import AXES, log_nfa, summarize
 
 log = logging.getLogger(__name__)
 BRANCH = "resampling"
-VERSION = "1"
+VERSION = "2"  # 2: FFT patch correlations (same values, faster)
 EXCLUDED_SETTINGS = ("plots", "compare", "workers")
 
 
