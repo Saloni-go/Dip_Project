@@ -101,6 +101,6 @@ def test_cli_end_to_end(synth_root, workdir):
            "--out", str(workdir / "out"), "--log-dir", str(workdir / "logs")]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     assert res.returncode == 0, res.stdout + res.stderr
-    assert "[step 3/3] run_manifest" in res.stdout
+    assert "[step 4/4] run_manifest" in res.stdout
     assert (workdir / "out" / "sampling" / "frame_manifest.parquet").is_file()
     assert list((workdir / "logs").glob("prepare_all_*.log"))

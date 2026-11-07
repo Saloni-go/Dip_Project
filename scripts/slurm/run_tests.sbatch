@@ -4,7 +4,7 @@
 #SBATCH --partition=u22
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=8G
-#SBATCH --time=00:30:00
+#SBATCH --time=01:00:00
 #SBATCH --output=logs/%x_%j.out
 # Submit from the repo root:  sbatch scripts/slurm/run_tests.sbatch
 export STAGE=0   # tests use node-local /tmp only

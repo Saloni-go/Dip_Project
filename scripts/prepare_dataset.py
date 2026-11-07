@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Dataset preparation CLI (run through SLURM on ADA, see README).
 
-    python scripts/prepare_dataset.py {inspect,metadata,manifest,all} --config configs/default.yaml
+    python scripts/prepare_dataset.py {inspect,metadata,align,manifest,all} --config configs/default.yaml
 """
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ from ffpp_dip.utils.storage import log_storage  # noqa: E402
 
 STEPS = {"inspect": [pipeline.run_inspect], "metadata": [pipeline.run_metadata],
          "manifest": [pipeline.run_manifest],
-         "all": [pipeline.run_inspect, pipeline.run_metadata, pipeline.run_manifest]}
+         "align": [pipeline.run_align],
+         "all": [pipeline.run_inspect, pipeline.run_metadata, pipeline.run_align, pipeline.run_manifest]}
 
 
 def main(argv=None) -> int:

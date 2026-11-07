@@ -76,7 +76,7 @@ spatial:
 resampling:
   variant: paper                # paper | official_code
   sources: [native, control]    # native crop windows (no resize) + 224 crops as positive control
-  preprocess: auto              # rank transform for c0 (uncompressed), TV residual for c23/c40
+  preprocess: tv                # TV residual: FF++ c0 is a lossless re-encode of compressed YouTube video (see docs)
   rank_half_size: 3             # 7x7
   tv_lambda: 1.0
   tv_dt: 0.248
@@ -87,7 +87,7 @@ resampling:
   directions: both
   cross_validation: true
   beta: 0.005                   # (not given in the paper; reference code)
-  jpeg_suppression: auto        # off for c0; on for c23/c40 = our extension to H.264 (see docs)
+  jpeg_suppression: true        # suppress kN/8 block-grid distances at every level (see docs, decision 4)
   jpeg_block: 8
   jpeg_post_suppress: 3
   epsilon: 1.0

@@ -15,3 +15,10 @@ dependencies:
   - pyyaml=6.0.2
   - tqdm=4.66.5
   - pytest=8.3.3
+  - pip
+  - pip:
+      # added 2026-11-07 for MTCNN face detection (CPU only); facenet-pytorch installed with --no-deps
+      # so numpy 1.26.4 / pillow stay unchanged:
+      #   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.2.2 torchvision==0.17.2
+      #   pip install requests==2.32.3 && pip install --no-deps facenet-pytorch==2.6.0
+      - requests==2.32.3

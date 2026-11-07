@@ -130,7 +130,8 @@ def run_decoding(cfg: dict, write_iframe: bool = False) -> dict:
     atomic_write_df(dec, out / "frame_decoding.parquet")
     summary = {"n_sampled": int(len(manifest)), "n_probed": int(len(dec))}
     if len(dec):
-        summary["pict_type_share"] = dec.groupby("compression")["pict_type"].value_counts(normalize=True).round(4).to_dict()
+        share = dec.groupby("compression")["pict_type"].value_counts(normalize=True).round(4)
+        summary["pict_type_share"] = {f"{c}/{t}": float(v) for (c, t), v in share.items()}
         summary["max_abs_time_error_s"] = float(dec["time_error"].abs().max())
         summary["frame_count_mismatch_videos"] = int((dec.drop_duplicates("rel_path").eval("n_frames_ffprobe != n_frames_opencv")).sum())
     levels = sorted(manifest["compression"].unique())

@@ -90,16 +90,21 @@ def validate_download(root: str | Path, server_manifest: pd.DataFrame, meta: pd.
         "fps_values": {f"{float(f):.3f}": int(n) for f, n in readable["fps"].value_counts().items()},
         "codecs": {f"{c}/{pf}": int(n) for (c, pf), n in readable.groupby(["codec", "pix_fmt"]).size().items()},
     }
-    summary["status"] = "PASS" if (not summary["missing_files"] and not summary["size_mismatches"]
-                                   and not summary["unreadable_files"] and not summary["partial_downloads"]
-                                   and summary["categories_complete"]
-                                   and summary["usable_pairs"] == summary["expected_pairs"]) else "FAIL"
+    # download_status gates the pipeline: files present, byte-exact, decodable, no partials, all categories.
+    summary["download_status"] = "PASS" if (not summary["missing_files"] and not summary["size_mismatches"]
+                                            and not summary["unreadable_files"] and not summary["partial_downloads"]
+                                            and summary["categories_complete"]) else "FAIL"
+    # pairing is a property of the dataset (resolution / length / alignment); reported, excluded pairs listed
+    summary["pairing_status"] = "COMPLETE" if summary["usable_pairs"] == summary["expected_pairs"] else "PARTIAL"
+    summary["excluded_pairs"] = p.loc[~p["usable"].astype(bool), ["pair_id", "pair_status"]].to_dict("records")
+    summary["status"] = summary["download_status"]
     return files, summary
 
 
 def render_markdown(summary: dict, title: str) -> str:
     s = summary
-    lines = [f"# {title}", "", f"**Status: {s['status']}**", "",
+    lines = [f"# {title}", "", f"**Download: {s['download_status']}** | **Pairing: {s['pairing_status']}** "
+             f"({s['usable_pairs']}/{s['expected_pairs']} usable)", "",
              f"- Files: {s['present_files']}/{s['expected_files']} present; "
              f"{len(s['size_mismatches'])} size mismatches; {len(s['unreadable_files'])} unreadable; "
              f"{len(s['partial_downloads'])} partial downloads; {len(s['unexpected_files'])} unexpected files",
@@ -110,6 +115,9 @@ def render_markdown(summary: dict, title: str) -> str:
              "", "| Category | Expected | Present | Size OK | Readable |", "|---|---|---|---|---|"]
     for c, v in s["categories"].items():
         lines.append(f"| {c} | {v['expected']} | {v['present']} | {v['size_ok']} | {v['readable']} |")
+    if s.get("excluded_pairs"):
+        lines += ["", "Excluded pairs (not usable for paired analysis):", ""] + \
+                 [f"- {x['pair_id']}: {x['pair_status']}" for x in s["excluded_pairs"]]
     if s["pairs_with_flags"]:
         lines += ["", "Pairs with flags:", ""] + [f"- {p['pair_id']}: {p['flags']} (diff {p['frame_count_diff']})"
                                                   for p in s["pairs_with_flags"]]

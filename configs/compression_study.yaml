@@ -26,8 +26,8 @@ faces:
   targets_per_shard: 1                 # all levels of a target in one shard
   visualization_dir: visualizations/compression/faces
 resampling:
-  preprocess: rank                     # fixed -> identical feature definition at every level
-  jpeg_suppression: false              #   (the paper's per-compression setting is a different definition)
+  preprocess: tv                       # fixed -> identical feature definition at every level
+  jpeg_suppression: true               #   block-grid suppression at every level (docs/resampling_method.md, decision 4)
   plots: {dir: visualizations/compression/resampling}
 wavelet: {plots: {dir: visualizations/compression/wavelet}}
 spatial: {plots: {dir: visualizations/compression/spatial}}
