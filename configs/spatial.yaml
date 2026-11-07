@@ -1,0 +1,24 @@
+# Spatial branch (merge into a dataset config such as configs/pilot.yaml).
+spatial:
+  channels: [Y]                 # BT.601 luma; add R, G, B for per-channel features
+  n_levels: 5                   # five Laplacian scales as in MLPN (224 -> 112 -> 56 -> 28 -> 14, top 7x7)
+  sobel_ksize: 3
+  laplacian_ksize: 1            # 4-neighbour Laplacian kernel
+  stat_border: 2                # ignore 2 px at every map border in the statistics
+  hist_bins: 64
+  hist_ranges: {gauss: [0, 255], lpyr: [-32, 32], gradmag: [0, 256], lapresp: [-64, 64]}
+  edge_thresholds: [32, 128]    # Sobel |grad| thresholds for edge density
+  orientation_bins: 8
+  orientation_min_magnitude: 4.0
+  percentiles: [1, 5, 25, 50, 75, 95, 99]
+  chunk_size: 64
+  accumulate_maps: true
+  compare: {levels: [frame, video], fdr_alpha: 0.05, top_k: 15}
+  plots:
+    dir: visualizations/spatial
+    n_examples: 2
+    seed: 0
+    distribution_features: [[lpyr, energy], [gradmag, abs_mean], [gradmag, edge_density_t32], [lapresp, var]]
+    profile_features: [[lpyr, energy], [lpyr, kurtosis], [gradmag, abs_mean], [gradmag, edge_density_t32],
+                       [lapresp, var], [gradmag, ori_coherence]]
+    heatmap_stats: [energy, abs_mean, kurtosis]

@@ -1,0 +1,13 @@
+# Dummy-data config for the face pipeline (root/out passed on the command line).
+dataset:
+  compressions: [c0]
+  methods: [Deepfakes, Face2Face, FaceSwap, NeuralTextures]
+  expected_pairs: [["000", "001"]]
+metadata:
+  decode_check: full
+sampling:
+  n_frames: 10
+  seed: 2026
+faces:
+  targets_per_shard: 1
+  n_visual_samples: 6

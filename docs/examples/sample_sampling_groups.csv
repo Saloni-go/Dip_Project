@@ -1,0 +1,5 @@
+target_id,compressions,n_videos,n_frames_common,n_sampled,frame_indices
+000,c0,2,40,8,2 7 12 17 22 27 32 37
+001,c0,4,36,8,1 6 10 15 19 24 28 33
+002,c0,2,40,8,2 7 12 17 22 27 32 37
+005,c0,3,40,8,2 7 12 17 22 27 32 37

@@ -1,0 +1,11 @@
+[project]
+name = "ffpp-dip"
+version = "0.1.0"
+description = "Classical DIP analysis of FaceForensics++ facial deepfake artifacts"
+requires-python = ">=3.10"
+
+# Not installed into the env: scripts and tests put src/ on sys.path themselves.
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
