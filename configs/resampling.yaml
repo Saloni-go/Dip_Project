@@ -1,0 +1,24 @@
+# Resampling branch - Li et al. (2025) spectral correlation + a contrario NFA.
+resampling:
+  variant: paper                # paper | official_code
+  sources: [native, control]    # native crop windows (no resize) + 224 crops as positive control
+  preprocess: auto              # rank transform for c0 (uncompressed), TV residual for c23/c40
+  rank_half_size: 3             # 7x7
+  tv_lambda: 1.0
+  tv_dt: 0.248
+  tv_tolerance: 0.001
+  tv_max_iter: 5000
+  patch_ratio: 0.10             # patch side = round(0.10 N)   (not given in the paper; reference code)
+  r: 20                         # local-maximum half range      (not given in the paper; reference code)
+  directions: both
+  cross_validation: true
+  beta: 0.005                   # (not given in the paper; reference code)
+  jpeg_suppression: auto        # off for c0; on for c23/c40 = our extension to H.264 (see docs)
+  jpeg_block: 8
+  jpeg_post_suppress: 3
+  epsilon: 1.0
+  reference_log_thresholds: {rank: -5.0, tv: -7.0, none: -17.0}
+  store_curves: true
+  workers: auto
+  compare: {levels: [frame, video], fdr_alpha: 0.05}
+  plots: {dir: visualizations/resampling, n_examples: 1, seed: 0}
