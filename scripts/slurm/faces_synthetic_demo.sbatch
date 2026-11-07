@@ -9,6 +9,7 @@
 # Dummy-data run of the face pipeline in node-local /tmp. DETECTOR=mtcnn uses a real-face
 # test clip (skimage astronaut); DETECTOR=color_blob uses drawn synthetic faces.
 # QA sheets are copied to docs/examples/ (small PNGs); everything else is deleted.
+export STAGE=0   # tests use node-local /tmp only
 source scripts/slurm/_env.sh
 DETECTOR="${DETECTOR:-color_blob}"
 WORK="$(mktemp -d /tmp/ffpp_faces_demo_${SLURM_JOB_ID:-x}_XXXX)"

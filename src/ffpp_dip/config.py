@@ -6,6 +6,7 @@ same config works from any working directory (login node or SLURM job).
 from __future__ import annotations
 
 import copy
+import os
 from pathlib import Path
 from typing import Any
 
@@ -177,12 +178,26 @@ def _merge(base: dict, override: dict | None) -> dict:
     return out
 
 
+STORAGE_DIRS = ("data", "outputs", "visualizations")
+
+
 def resolve_path(path: str | Path | None, base: Path = REPO_ROOT) -> Path | None:
-    """Expand ``~`` and make relative paths relative to the repo root."""
+    """Expand ``~`` and make relative paths relative to the repo root.
+
+    On ADA the repo's data/, outputs/ and visualizations/ are symlinks into /share1, which only the
+    login nodes can see. SLURM jobs stage these directories to node-local scratch and export
+    DIP_STORAGE (scripts/slurm/_env.sh); relative paths starting with one of STORAGE_DIRS are then
+    resolved under $DIP_STORAGE instead of the repo.
+    """
     if path is None:
         return None
     p = Path(path).expanduser()
-    return p if p.is_absolute() else base / p
+    if p.is_absolute():
+        return p
+    storage = os.environ.get("DIP_STORAGE")
+    if storage and p.parts and p.parts[0] in STORAGE_DIRS:
+        return Path(storage) / p
+    return base / p
 
 
 def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict:
