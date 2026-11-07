@@ -116,3 +116,15 @@ def test_luminance():
     rgb = np.zeros((2, 2, 3), np.uint8)
     rgb[..., 0] = 100
     assert np.allclose(luminance(rgb), 29.9)
+
+
+@pytest.mark.parametrize("shape", [(60, 60), (73, 61), (128, 96), (257, 199)])
+def test_fft_correlations_match_naive(shape):
+    from ffpp_dip.resampling.spectral import correlations_all_distances_naive
+    rng = np.random.default_rng(sum(shape))
+    spec = spectrum(rng.normal(size=shape))
+    a = correlations_all_distances(spec, 0.10)
+    b = correlations_all_distances_naive(spec, 0.10)
+    assert a.shape == b.shape and np.allclose(a, b, rtol=1e-9, atol=1e-10)
+    d = [0, 5, shape[0] - 1, shape[0] + 3]
+    assert np.allclose(correlations_all_distances(spec, 0.10, d), correlations_all_distances_naive(spec, 0.10, np.array(d) % shape[0]))
