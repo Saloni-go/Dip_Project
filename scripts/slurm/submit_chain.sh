@@ -13,6 +13,7 @@ case "$TAG" in
   compression) MAN="outputs/compression/server_manifest_all.tsv" ;;
   *)           MAN="outputs/pilot/server_manifest_raw.tsv" ;;
 esac
+MAN="${MANIFEST:-$MAN}"
 v=$(sub "${TAG}-validate" scripts/slurm/validate_pilot.sbatch "" "MANIFEST=$MAN")
 f=$(sub "${TAG}-faces" scripts/slurm/preprocess_faces.sbatch "$v")
 w=$(sub "${TAG}-wavelet" scripts/slurm/wavelet_analysis.sbatch "$f")
