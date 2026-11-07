@@ -18,7 +18,17 @@ echo "[$(date '+%F %T')] job ${SLURM_JOB_ID:-local} on $(hostname), cpus=${SLURM
 STORE_HOST="${STORE_HOST:-ada-gw2.iiit.ac.in}"
 STORE="${STORE:-/share1/saloni.goyal/dip_ffpp}"
 if [[ "${STAGE:-1}" != "0" && ! -d /share1 ]]; then
-  SCR="/ssd_scratch/$USER/dip_ffpp"
+  NEED_GB="${NEED_GB:-20}"
+  SCR=""
+  for base in /ssd_scratch /scratch /tmp; do
+    free=$(df -BG --output=avail "$base" 2>/dev/null | tail -1 | tr -dc 0-9)
+    if [[ -n "$free" && "$free" -ge "$NEED_GB" ]] && mkdir -p "$base/$USER/dip_ffpp" 2>/dev/null; then
+      SCR="$base/$USER/dip_ffpp"; break
+    fi
+    echo "[stage] $base unusable (free ${free:-?} GB, need $NEED_GB GB)"
+  done
+  [[ -n "$SCR" ]] || { echo "[stage] no scratch area with $NEED_GB GB free on $(hostname)"; exit 4; }
+  echo "[stage] using $SCR"
   JOBDIR="$SCR/jobs/${SLURM_JOB_ID:-$$}"
   mkdir -p "$SCR/data" "$JOBDIR/outputs" "$JOBDIR/visualizations"
   ln -sfn "$SCR/data" "$JOBDIR/data"

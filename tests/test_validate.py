@@ -38,10 +38,10 @@ def _run(root, cfg, manifest):
 def test_complete_download_passes(workdir):
     root, cfg, manifest = _setup(workdir)
     files, s = _run(root, cfg, manifest)
-    assert s["status"] == "PASS", s
+    assert s["download_status"] == "PASS" and s["pairing_status"] == "COMPLETE", s
     assert (s["present_files"], s["usable_pairs"], s["expected_pairs"]) == (10, 8, 8)
     assert s["categories_complete"] and s["n_frames_range"] == [12, 12]
-    assert "Status: PASS" in render_markdown(s, "t")
+    assert "Download: PASS" in render_markdown(s, "t")
 
 
 def test_detects_missing_size_mismatch_partial_and_extra(workdir):

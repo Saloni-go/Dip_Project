@@ -13,4 +13,4 @@ CONFIG="${CONFIG:-configs/pilot.yaml}"
 MANIFEST="${MANIFEST:-outputs/pilot/server_manifest_raw.tsv}"
 python scripts/prepare_dataset.py all --config "$CONFIG"
 python scripts/validate_download.py --config "$CONFIG" --server-manifest "$MANIFEST" \
-       --title "FaceForensics++ pilot (10 ids, raw/c0) validation"
+       --title "FaceForensics++ download validation ($CONFIG)"

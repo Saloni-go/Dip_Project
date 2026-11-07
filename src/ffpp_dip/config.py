@@ -23,6 +23,8 @@ DEFAULTS: dict[str, Any] = {
         "splits_dir": "configs/ffpp_splits",
         "id_subset": None,
         "video_extensions": [".mp4"],
+        "alignment_check": {"enabled": True, "n_frames": 8, "max_offset": 3, "tolerance_db": 0.5,
+                            "min_fraction": 0.8, "downscale": 4},
     },
     "metadata": {"use_ffprobe": True, "decode_check": "first", "workers": "auto"},
     "sampling": {

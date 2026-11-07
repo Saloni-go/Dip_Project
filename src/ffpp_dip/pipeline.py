@@ -113,6 +113,27 @@ def run_metadata(cfg: dict):
     return meta, annotated
 
 
+def run_align(cfg: dict):
+    """Empirical temporal-alignment check of every usable pair (dataset/alignment.py).
+    Misaligned pairs become unusable (pair_status frame_misaligned) before frame sampling."""
+    from .dataset.alignment import check_pairs
+
+    P, s = output_paths(cfg), cfg["dataset"]["alignment_check"]
+    if not s.get("enabled", True):
+        log.info("align: disabled")
+        return None
+    pairs = read_table(P["pairs_annotated"])
+    res = check_pairs(pairs, dataset_root(cfg), s)
+    atomic_write_df(res, P["pairs_annotated"].with_name("pair_alignment.csv"))
+    bad = set(res.loc[~res["aligned"].astype(bool), "pair_id"]) if len(res) else set()
+    sel = pairs["pair_id"].isin(bad)
+    pairs.loc[sel, "pair_status"] = "frame_misaligned"
+    pairs.loc[sel, "usable"] = False
+    atomic_write_df(pairs, P["pairs_annotated"])
+    log.info("align: %d pairs checked, %d misaligned -> unusable: %s", len(res), len(bad), sorted(bad))
+    return res
+
+
 def run_manifest(cfg: dict):
     P, s = output_paths(cfg), cfg["sampling"]
     if not P["pairs_annotated"].is_file():
@@ -136,4 +157,5 @@ def run_manifest(cfg: dict):
 def run_all(cfg: dict):
     run_inspect(cfg)
     run_metadata(cfg)
+    run_align(cfg)
     return run_manifest(cfg)

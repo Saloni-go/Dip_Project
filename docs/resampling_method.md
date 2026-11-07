@@ -144,3 +144,16 @@ yet been run against the authors' implementation; a numerical comparison on thei
    outside the repo) and ours on their example images. Acceptance: `official_code` variant within
    numerical tolerance of the reference; `paper` variant may differ only through the documented
    points A2-A8 and must detect the same distances on `baboon_666.png` (+-512 mod 666 = 154 / 512).
+
+4. **FF++ c0 is not uncompressed (revised 2026-11-07 after the first pilot run).** With the
+   uncompressed setting (rank transform, no JPEG handling) 96.6% of REAL native crops were called
+   resampled, and for 99.1% of them the most significant distance satisfied d/N = k/8 (0.5, 0.25,
+   0.75, 0.875; chance level about 16%). These are the 8x8 block-grid peaks the paper describes for
+   JPEG (Sec. III-C): FF++ c0 videos are lossless re-encodes of YouTube videos that were already
+   lossily compressed, so block-coding traces are present at every level. Therefore the paper's
+   compressed-image setting is used for ALL levels: TV residual (Sec. III-B / IV-A) and exclusion +
+   suppression of the kN/8 distances. This is also an identical feature definition at c0/c23/c40.
+   The positive control on 224 crops (resize factor ~0.64 with INTER_AREA, i.e. strongly
+   anti-aliased downsampling) detected the expected distance in only ~16% of crops; the paper
+   likewise reports low detectability for anti-aliased downsampling (Tab. V-VI), so this control is
+   weak by construction and is reported, not used as a pass/fail gate.
