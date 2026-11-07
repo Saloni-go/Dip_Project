@@ -213,6 +213,21 @@ and plots generated from saved results. Methodology and limitations: [`docs/stat
 CONFIG=configs/pilot.yaml sbatch scripts/slurm/statistical_analysis.sbatch      # integrate -> analyze -> plot
 ```
 
+## Cross-manipulation, compression and decoding experiments
+
+`src/ffpp_dip/experiments/` reads the evaluation run and the integrated feature tables:
+commonality of effects across the four methods and direct method-vs-method tests (works on the c0
+pilot); compression shift / concordance / signal retention / stability classes for c0 vs c23 / c40
+(only when those copies have been downloaded manually - nothing is fetched automatically); and a
+decoding investigation (frame types, keyframes, timestamp rounding, frame alignment between copies,
+optional explicit I-frame manifest). Controls and a limitations ledger record every mismatch.
+Details: [`docs/experiments.md`](docs/experiments.md).
+
+```bash
+STEP=cross_method CONFIG=configs/pilot.yaml sbatch scripts/slurm/experiments.sbatch
+CONFIG=configs/compression_study.yaml sbatch scripts/slurm/compression_study.sbatch   # after manual c23/c40 download
+```
+
 ## Running on ADA (always via SLURM, from the repo root)
 
 ```bash

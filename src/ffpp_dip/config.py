@@ -32,6 +32,7 @@ DEFAULTS: dict[str, Any] = {
         "seed": 2026,
         "align_across_compressions": True,
         "write_csv": True,
+        "manifest_variant": "uniform",    # uniform (default) | iframe (experiments/decoding.py writes it)
     },
     "faces": {
         "detector": "mtcnn",              # mtcnn | color_blob (synthetic tests only)
@@ -46,6 +47,7 @@ DEFAULTS: dict[str, Any] = {
         "output_size": 224,
         "interpolation": "auto",          # auto | area | linear | cubic | lanczos
         "targets_per_shard": 5,
+        "box_reference": "per_compression",  # per_compression | c0 | c23 | c40 (shared crop window across levels)
         "batch_size": 16,
         "visualization_dir": "visualizations/faces",
         "n_visual_samples": 8,
@@ -149,6 +151,17 @@ DEFAULTS: dict[str, Any] = {
                            "ovl_high": 0.8, "attenuation_flag": 0.5, "shortlist_k": 12, "redundancy_rho": 0.9},
         "plots": {"dir": "visualizations/evaluation", "n_feature_plots": 6},
     },
+    "experiments": {
+        "reference_level": "c0",
+        "n_permutations": 10000, "exact_max": 16, "seed": 2026,
+        "ccc_stable": 0.9,                # concordance above which a feature counts as compression-stable
+        "retained_min": 0.5,              # d_av(level) / d_av(ref) needed to call a signal retained
+        "shift_large": 0.5,               # |standardized compression shift| flagged as sensitive
+        "alignment_max_offset": 2,
+        "iframe_n_frames": 16, "iframe_min_frames": 4,
+        "profile_k": 20, "trajectory_k": 4,
+        "plots": {"dir": "visualizations/experiments"},
+    },
     "outputs": {"dir": "outputs/prep"},
     "logging": {"dir": "logs", "level": "INFO"},
 }
@@ -229,5 +242,10 @@ def validate_config(cfg: dict) -> None:
             raise ValueError(f"colour.{key}: {bad} are not {grp} channels")
     if co["precision"] not in ("uint8", "float") or co["hue_mode"] not in ("paper", "circular"):
         raise ValueError("invalid colour.precision / hue_mode")
+    br = cfg["faces"].get("box_reference", "per_compression")
+    if br != "per_compression":
+        canonical_compression(br)
+    if cfg["sampling"].get("manifest_variant", "uniform") not in ("uniform", "iframe"):
+        raise ValueError("sampling.manifest_variant must be uniform or iframe")
     if cfg["metadata"]["decode_check"] not in ("none", "first", "full"):
         raise ValueError("metadata.decode_check must be one of none|first|full")
