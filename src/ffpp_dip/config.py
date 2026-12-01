@@ -165,6 +165,28 @@ DEFAULTS: dict[str, Any] = {
         "profile_k": 20, "trajectory_k": 4,
         "plots": {"dir": "visualizations/experiments"},
     },
+    "combination": {
+        # Do the four families carry more information together than alone? Cross-fitted models with folds
+        # grouped by official split pair {a, b} (a_b contains b's face, so grouping by target alone would leak
+        # identities). Folds are shared across compression levels, so train-c0 -> test-c40 is also leak-free.
+        "families": ["wavelet", "spatial", "resampling", "colour"],
+        "tasks": ["Deepfakes", "Face2Face", "FaceSwap", "NeuralTextures", "any"],  # any = real vs every fake
+        "levels": None,                   # None = every compression level present
+        "n_folds": 5, "n_repeats": 3, "inner_folds": 3,
+        "Cs": [0.001, 0.01, 0.1, 1.0],    # L2 logistic regression, C chosen by inner grouped CV (AUC)
+        "max_iter": 3000,
+        "family_ablation": True,          # each family alone + all-but-one family (logistic regression)
+        "hgb_feature_sets": ["all"],      # gradient boosting (interactions) on these feature sets
+        "hgb": {"max_iter": 300, "learning_rate": 0.05, "max_leaf_nodes": 15, "min_samples_leaf": 40,
+                "l2_regularization": 1.0},
+        "mixed_training": True,           # also train on all levels pooled (feature set "all")
+        "n_null": 20, "null_level": "c0", # video-label permutations within split pairs (logreg, all features)
+        "n_bootstrap": 500,               # cluster bootstrap over split pairs for the AUC intervals
+        "top_k": 15,
+        "seed": 2026,
+        "n_jobs": "auto",                 # auto = $SLURM_CPUS_PER_TASK (1 on the login node)
+        "plots": {"dir": "visualizations/combination"},
+    },
     "outputs": {"dir": "outputs/prep"},
     "logging": {"dir": "logs", "level": "INFO"},
 }

@@ -8,6 +8,8 @@
 #   4. on exit (success OR failure) rsyncs outputs/<study> and visualizations/ back with --update (no deletes,
 #      never overwriting newer files)
 #      and removes the job dir - finished shards of an interrupted job are kept, so re-submission resumes.
+#      If any sync fails the job dir is KEPT (node-local) and its path is printed. Optional: STORE_OUT (other
+#      destination, e.g. home when the /share1 file quota is full), OUT_ONLY (sync back one subdirectory only).
 # Transfers go over ssh to the login node ($STORE_HOST, key-based; set up 2026-11-07).
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$HOME/Dip_Project}"
@@ -48,13 +50,26 @@ if [[ "${STAGE:-1}" != "0" && ! -d /share1 ]]; then
   ssh -o BatchMode=yes "$STORE_HOST" "mkdir -p $STORE/outputs/$OUTSUB"
   eval $RS "$STORE_HOST:$STORE/outputs/$OUTSUB/" "$JOBDIR/outputs/$OUTSUB/"
   echo "[stage-in] $(du -sh "$SCR/data" | cut -f1) data (cache), $(du -sh "$JOBDIR/outputs" | cut -f1) outputs in $(( $(date +%s) - t0 ))s -> DIP_STORAGE=$JOBDIR"
+  # STORE_OUT: where results go back to (default $STORE; e.g. a home directory when the /share1 file quota
+  # is full). OUT_ONLY: sync back only outputs/<study>/<OUT_ONLY> instead of the whole staged study.
+  STORE_OUT="${STORE_OUT:-$STORE}"
+  OUT_ONLY="${OUT_ONLY:-}"
   stage_out() {
     rc=$?
-    echo "[stage-out] exit $rc - syncing outputs/ and visualizations/ back to $STORE_HOST:$STORE"
-    # --update: never replace a file that is newer on /share1 (written meanwhile by another job)
-    eval $RS --update "$JOBDIR/outputs/$OUTSUB/" "$STORE_HOST:$STORE/outputs/$OUTSUB/" || echo "[stage-out] OUTPUT SYNC FAILED - results remain in $JOBDIR"
-    eval $RS --update "$JOBDIR/visualizations/" "$STORE_HOST:$STORE/visualizations/" || echo "[stage-out] VIS SYNC FAILED"
-    [[ "${KEEP_JOBDIR:-0}" == "1" ]] || rm -rf "$JOBDIR"
+    local sub="${OUT_ONLY:+$OUT_ONLY/}" ok=1
+    echo "[stage-out] exit $rc - syncing outputs/$OUTSUB/$sub and visualizations/ back to $STORE_HOST:$STORE_OUT"
+    ssh -o BatchMode=yes "$STORE_HOST" "mkdir -p $STORE_OUT/outputs/$OUTSUB/$sub $STORE_OUT/visualizations" || ok=0
+    # --update: never replace a file that is newer on the store (written meanwhile by another job)
+    if [[ -d "$JOBDIR/outputs/$OUTSUB/$sub" ]]; then
+      eval $RS --update "$JOBDIR/outputs/$OUTSUB/$sub" "$STORE_HOST:$STORE_OUT/outputs/$OUTSUB/$sub" || { ok=0; echo "[stage-out] OUTPUT SYNC FAILED"; }
+    fi
+    eval $RS --update "$JOBDIR/visualizations/" "$STORE_HOST:$STORE_OUT/visualizations/" || { ok=0; echo "[stage-out] VIS SYNC FAILED"; }
+    # never delete the only copy of the results: keep the job dir whenever a sync failed
+    if [[ "$ok" == "1" && "${KEEP_JOBDIR:-0}" != "1" ]]; then
+      rm -rf "$JOBDIR"
+    else
+      echo "[stage-out] job dir KEPT on $(hostname): $JOBDIR (node-local; copy it off, then delete it)"
+    fi
     exit $rc
   }
   trap stage_out EXIT

@@ -36,6 +36,8 @@ colour: {plots: {dir: visualizations/compression50/colour}}
 evaluation:
   run_name: compression
   plots: {dir: visualizations/compression50/evaluation}
+combination:
+  plots: {dir: visualizations/compression50/combination}
 experiments:
   reference_level: c0
   plots: {dir: visualizations/compression50/experiments}

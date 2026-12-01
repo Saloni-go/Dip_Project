@@ -4,10 +4,13 @@ CS7.404 Digital Image Processing project - Saloni Goyal, Nilanjana De, Shravani 
 
 We measure **low-level image properties** (wavelet sub-bands, Laplacian/gradient
 residuals, resampling traces, colour residuals) of real vs. manipulated faces in
-FaceForensics++ (FF++). The analysis does **not** train a deepfake classifier.
+FaceForensics++ (FF++). The main analysis does **not** train a deepfake classifier; one
+follow-up experiment (Section II.13) fits simple cross-validated models only to measure how much
+information the four feature families carry together.
 
-> **Status (2026-11-08): complete.** Final report: [reports/final_report.pdf](reports/final_report.pdf) (Part I pilot,
-> 10 ids; Part II main study, 50 ids, with compression study c0/c23/c40). Pilot report kept as
+> **Status (2026-12-02): complete.** Final report: [reports/final_report.pdf](reports/final_report.pdf) (Part I pilot,
+> 10 ids; Part II main study, 50 ids, with compression study c0/c23/c40 and, since 2026-12-02, the
+> combination of the feature families within and across compression levels, Section II.13). Pilot report kept as
 > [reports/pilot_report.pdf](reports/pilot_report.pdf). Outputs: /share1/saloni.goyal/dip_ffpp/{outputs,visualizations}/.
 
 ## Where things live (IIIT ADA)
@@ -20,9 +23,11 @@ FaceForensics++ (FF++). The analysis does **not** train a deepfake classifier.
 | Plots / figures | `visualizations/` -> `/share1/saloni.goyal/dip_ffpp/visualizations` |
 | Conda env | `~/miniforge3/envs/dip-ffpp` (spec: `environment.yml`) |
 
-`/share1` has a **~3000 file quota**: never write one image per frame; features go
+`/share1` has a **3000-file soft quota** (3200 hard, no grace period): never write one image per frame; features go
 into a few chunked Parquet/NPZ files. Every pipeline run logs free space and the
-file-count quota (`ffpp_dip.utils.storage`).
+file-count quota (`ffpp_dip.utils.storage`). Check `quota -s` before large new outputs: when the quota is full,
+a job's copy-back to `/share1` fails (the job directory is then kept on the node's scratch and its path printed);
+`STORE_OUT=$HOME/<dir>` sends results elsewhere.
 
 ```
 src/ffpp_dip/
@@ -38,14 +43,24 @@ src/ffpp_dip/
   video/reader.py      streaming frame access (grab/retrieve, no seeking)
   sampling/sampler.py  deterministic uniform frame indices
   sampling/manifest.py frame manifest (same indices for original + all fakes)
+  faces/               MTCNN detection, shared crop windows, crop store
+  wavelet/ spatial/ resampling/ colour/   the four analysis branches (features, comparison, plots)
+  analysis/runner.py   chunked, restartable feature extraction shared by the branches
+  stats/ evaluation/   paired statistics, video-level inference, multiple testing, interpretation
+  experiments/         cross-method, compression and decoding experiments
+  combination/         families combined: cross-fitted models within / across compression levels
   utils/               atomic writes, logging, storage/quota monitoring
+  viz/                 shared figure style
 scripts/
   prepare_dataset.py   CLI: inspect | metadata | manifest | all
-  make_synthetic_dataset.py
-  slurm/*.sbatch       run_tests, prepare_dataset, synthetic_demo
-configs/               default.yaml, pilot.yaml, synthetic.yaml, ffpp_splits/ (official)
-docs/examples/         sample output tables produced from the synthetic tree
-tests/                 pytest suite (synthetic videos, auto-cleaned)
+  preprocess_faces.py, {wavelet,spatial,resampling,colour}_analysis.py, statistical_analysis.py,
+  experiments.py, combination_analysis.py, validate_resampling_vs_reference.py
+  slurm/*.sbatch       one job per step; submit_chain.sh runs a whole study
+configs/               default.yaml (all options, commented), pilot / main50 / compression_study /
+                       compression50 studies, synthetic*.yaml, ffpp_splits/ (official)
+docs/                  per-branch definitions, statistics methodology, experiments; examples/ tables
+reports/               final report (Markdown parts -> assemble_final.py -> PDF), pilot report
+tests/                 pytest suite (synthetic videos and tables, auto-cleaned)
 ```
 
 ## FF++ conventions used (verified against the official repo)
@@ -227,6 +242,27 @@ STEP=cross_method CONFIG=configs/pilot.yaml sbatch scripts/slurm/experiments.sba
 CONFIG=configs/compression_study.yaml sbatch scripts/slurm/compression_study.sbatch   # after manual c23/c40 download
 ```
 
+## Combination of the feature families (within and across compression levels)
+
+`src/ffpp_dip/combination/` asks whether individually weak features become informative together. It joins
+the four branch feature tables (1,120 features after dropping constant columns) and fits, per task (real vs
+each method, and real vs any fake): L2 logistic regression on each family alone, on all families and on
+all-but-one family; gradient boosting and the best single feature (selected inside the training folds) on all
+features. Evaluation is **cross-fitted with folds made of whole official split pairs** {a, b} - the fake
+`a_b` shows b's face, so grouping by target alone would leak identities - shared by every task and level,
+so training on c0 and testing on c23 / c40 (cross-compression transfer) is leak-free too. Reported: frame,
+video and paired AUC (mean +- SD over 3 repeats of 5-fold CV; 95% cluster-bootstrap intervals over split
+pairs), a label-permutation null (video labels shuffled within split pairs), and standardised coefficients.
+Options: `combination:` in `configs/default.yaml`. Outputs: `<outputs.dir>/combination/` (`headline.csv`,
+`metrics.csv`, `null_summary.csv`, `importance.csv`, ...); figures in `combination.plots.dir`.
+Needs scikit-learn (`pip install --no-deps scikit-learn==1.5.2 joblib==1.4.2 threadpoolctl==3.5.0` into
+`dip-ffpp`; the conda solver is killed on the login node). Results: report Section II.13.
+
+```bash
+CONFIG=configs/compression50.yaml sbatch scripts/slurm/combination.sbatch            # ~40 min on 16-22 CPUs
+STEP=plot CONFIG=configs/compression50.yaml sbatch scripts/slurm/combination.sbatch  # figures only
+```
+
 ## Running on ADA (always via SLURM, from the repo root)
 
 ```bash
@@ -254,6 +290,12 @@ tail -f logs/ffpp-prep_<jobid>.out   # live log incl. tqdm progress ("probe vide
 * **Restart:** re-submit the same command. `inspect`/`manifest` are cheap and deterministic;
   `metadata` skips every video already in `probe_cache.jsonl` (a half-written last line is ignored).
 * CLI overrides: `--root`, `--out`, `--log-dir`, `--workers`, `--decode-check {none,first,full}`.
+* Storage staging (`scripts/slurm/_env.sh`): compute nodes cannot see `/share1`, so each job copies its study
+  to node-local scratch and syncs results back. `STAGE_DATA=0` skips the video data, `OUT_ONLY=<subdir>` syncs
+  back one output subdirectory only, `STORE_OUT=<dir>` sends results somewhere other than `/share1`. If a sync
+  fails, the scratch job directory is kept and its path printed.
+* Login: `ssh ada` asks for a password; with `ControlMaster`/`ControlPersist` in `~/.ssh/config`, one
+  `ssh -fN ada` keeps a shared connection open for later commands.
 
 ## Configuration
 
@@ -264,20 +306,18 @@ See `configs/default.yaml` (commented). Key options: `dataset.compressions`,
 
 ## Tests
 
-`tests/` (pytest, 36 tests) build a synthetic FF++ tree with: valid pairs, a missing
-original (orphan fake), missing fakes, a missing method directory, a duplicate target id,
-random-bytes / truncated / empty videos, a frame-count mismatch (40 vs 36), a resolution
-mismatch, unexpected files and names. Each synthetic frame encodes its own index, so the
-tests verify that every manifest row decodes to exactly the requested frame for both the
-original and the manipulated video.
+`tests/` (pytest, 113 tests; `sbatch scripts/slurm/run_tests.sbatch`) cover every stage. The data-preparation
+tests build a synthetic FF++ tree with: valid pairs, a missing original (orphan fake), missing fakes, a missing
+method directory, a duplicate target id, random-bytes / truncated / empty videos, a frame-count mismatch
+(40 vs 36), a resolution mismatch, unexpected files and names. Each synthetic frame encodes its own index, so
+the tests verify that every manifest row decodes to exactly the requested frame for both the original and the
+manipulated video. Further tests cover alignment, face crops, each analysis branch, the statistics,
+the experiments and the combination analysis (split-pair grouping, leak-free folds, an end-to-end run on a
+synthetic feature table with planted weak signals).
 
-## Next phases
+## Possible extensions (not done)
 
-1. Pilot download (10 target ids, c0) after access approval -> run `prepare_dataset` and
-   confirm directory names, pairing and frame counts on real data.
-2. MTCNN face detection on the **original** frame, same box reused for its fakes
-   (PyTorch CPU + facenet-pytorch, pending approval).
-3. Analysis branches: Haar wavelet, multi-scale Laplacian/gradient, spectral-correlation
-   NFA resampling, colour-space residuals -> chunked Parquet features.
-4. Statistics (effect size, Wasserstein, histogram distances), cross-manipulation, optional
-   compression study (c23/c40), figures and report.
+1. Resampling: suppress all multiples of N/16 (H.264 macroblock grid, Section II.10) and re-run that branch.
+2. Report the number of independent findings (cluster correlated features) next to the feature counts.
+3. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
+4. Temporal analysis on consecutive-frame clips; cross-dataset validation (Celeb-DF, DFDC, DeeperForensics).
