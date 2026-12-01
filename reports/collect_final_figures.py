@@ -20,6 +20,9 @@ FIGS = {
     "compression50/stability_colour.png": "compression50/experiments/compression/stability_colour.png",
     "compression50/ccc_vs_retention.png": "compression50/experiments/compression/ccc_vs_retention.png",
     "compression50/frame_types.png": "compression50/experiments/decoding/frame_types.png",
+    "compression50/combination_featuresets.png": "compression50/combination/featuresets_auc_frame.png",
+    "compression50/combination_transfer.png": "compression50/combination/transfer_logreg_auc_frame.png",
+    "compression50/combination_vs_compression.png": "compression50/combination/vs_compression_auc_frame.png",
 }
 for name, src in FIGS.items():
     p = V / src

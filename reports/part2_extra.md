@@ -67,7 +67,7 @@ The proposal's research question asks which low-level properties differ "enough 
 | Resampling: detected (epsilon = 1) | NeuralTextures | 0.67 | 0.67 | 0.65 |
 | Wavelet: 1st percentile of B-LH coefficients | Deepfakes | 0.61 | 0.71 | 0.78 |
 
-Answer: individually, no low-level property separates real from fake frames well - the best single features reach an AUC of about 0.7, most supported features 0.5-0.55. The same features do distinguish a fake from its own original in most matched pairs (paired AUC far from 0.5), i.e. the manipulation does leave consistent traces, but these traces are smaller than the natural variation between videos. The properties most worth passing to a learned detector, by family and method, are: fine-scale gradient and Laplacian statistics (NeuralTextures, Face2Face), chrominance residual statistics (all methods, strongest for NeuralTextures and Face2Face), the HH wavelet band (FaceSwap, NeuralTextures) and, for uncompressed NeuralTextures, the resampling NFA - each from a different family, so their combination is more promising than any of them alone. Their usefulness falls with compression (Section II.6).
+Answer: individually, no low-level property separates real from fake frames well - the best single features reach an AUC of about 0.7, most supported features 0.5-0.55. The same features do distinguish a fake from its own original in most matched pairs (paired AUC far from 0.5), i.e. the manipulation does leave consistent traces, but these traces are smaller than the natural variation between videos. The properties most worth passing to a learned detector, by family and method, are: fine-scale gradient and Laplacian statistics (NeuralTextures, Face2Face), chrominance residual statistics (all methods, strongest for NeuralTextures and Face2Face), the HH wavelet band (FaceSwap, NeuralTextures) and, for uncompressed NeuralTextures, the resampling NFA - each from a different family, so their combination is more promising than any of them alone. Their usefulness falls with compression (Section II.6). Section II.13 tests the combination directly.
 
 ### II.12 Verification against the authors' reference implementation (resampling branch)
 
@@ -95,3 +95,54 @@ Results.
 Conclusion: the core of our implementation (preprocessing, DFT patch correlations, local-maximum counting, NFA, cross-validation) reproduces the authors' code numerically when configured like it, and our default paper variant detects the same resampling with slightly more conservative NFA values. The FF++ resampling results in Sections II.5-II.10 therefore reflect the method itself and not an implementation error.
 
 ![log10 NFA(d) of the cross-validated curve on the authors' example images: authors' code (black), ours with variant official_code (orange, dashed; on top of the black curve) and ours with variant paper (blue). Dotted line: epsilon = 1.](reference_check/reference_curves.png)
+
+### II.13 Combining the four families, within and across compression levels
+
+Section II.11 found that no single property separates real from fake frames well. Here we test whether the families become informative together, and how that changes with compression. This is the one place where the project fits a model; it is used only to measure how much information the features carry jointly, not as a proposed detector. Data: the compression study (50 target videos, identical crops at c0, c23 and c40; Section II.6), 20,544 crops, 1,120 features after dropping constant columns (wavelet 243, spatial 479, resampling 17, colour 381). Code: src/ffpp_dip/combination/, configs/compression50.yaml, scripts/slurm/combination.sbatch.
+
+- Tasks: real vs each method (the method's fakes and the originals of the same targets) and real vs any fake.
+- Models: L2 logistic regression on standardised features, regularisation chosen by an inner grouped cross-validation, on each family alone, on all families and on all families but one; gradient boosting (captures interactions) on all features; and, as the fair single-feature baseline, the feature with the largest |AUC - 0.5| selected inside each training fold (the 0.61-0.71 of Section II.11 were selected on all data and are therefore slightly optimistic).
+- Evaluation without identity leakage: 5-fold cross-validation, repeated 3 times, with folds made of whole official split pairs {a, b} - the fake a_b shows b's face in a's video, so a, b and both fakes must be in the same fold. The same folds are used at every level, so a model trained on the c0 crops of four folds can be tested on the c23 / c40 crops of the fifth (cross-compression transfer).
+- Reported: frame AUC (one crop at a time), video AUC (mean score of the 32 crops of a video), paired AUC (share of matched frames in which the fake scores above its own original); 95% intervals by cluster bootstrap over split pairs; a permutation null in which real/fake labels are shuffled between whole videos within split pairs (20 permutations, c0, logistic regression on all features).
+
+| c0, frame AUC | Best single | Wavelet | Spatial | Resampling | Colour | All, logreg [95% CI] | All, boosting | Null 95th pct. |
+|---|---|---|---|---|---|---|---|---|
+| Deepfakes | 0.60 | 0.67 | 0.77 | 0.53 | 0.75 | 0.81 [0.76, 0.86] | 0.72 | 0.58 |
+| Face2Face | 0.69 | 0.66 | 0.71 | 0.55 | 0.73 | 0.78 [0.73, 0.85] | 0.81 | 0.61 |
+| FaceSwap | 0.68 | 0.66 | 0.67 | 0.55 | 0.70 | 0.75 [0.70, 0.81] | 0.78 | 0.58 |
+| NeuralTextures | 0.67 | 0.70 | 0.82 | 0.67 | 0.94 | 0.94 [0.91, 0.97] | 0.96 | 0.56 |
+| Real vs any fake | 0.61 | 0.66 | 0.73 | 0.53 | 0.81 | 0.77 [0.74, 0.81] | 0.76 | 0.56 |
+
+- Weak features do become informative together. At c0 the combined models reach frame AUCs of 0.75-0.96 against 0.60-0.69 for the best single feature, and every observed AUC lies above all 20 permuted values (permutation-null mean 0.495-0.514, p = 1/21, the smallest value 20 permutations can give). Video AUCs are slightly higher (combined logistic regression 0.77-0.95) and paired AUCs are 0.95-1.00: the model scores the fake above its own original in almost every matched frame.
+- Colour and spatial features carry most of the joint information. Leaving one family out of the logistic regression lowers the c0 frame AUC by 0.05-0.07 without colour for Face2Face, FaceSwap, NeuralTextures and real vs any fake, and by 0.07 without spatial features for Deepfakes; leaving out wavelet or resampling features changes it by at most 0.02, so their information is largely contained in the other two families. For real vs any fake, colour alone (0.81) is better than all families together (0.77): with four methods mixed, the extra 739 features add more variance than signal.
+- The NeuralTextures result (0.94) does not rest on a single feature: the largest coefficients are the 1st percentile of the fine-scale gradient magnitude and the mean absolute high-pass residual of the Cr, Cb and a chrominance channels - the residual texture that Section II.9 found to differ 3-6 times more than between consecutive real frames. Summed coefficient magnitudes per family largely follow the number of features per family, except for NeuralTextures at c0 where colour carries 48% of the weight with 34% of the features; the leave-one-out comparison above is the better guide to each family's contribution.
+- At c0, boosting and logistic regression are within each other's confidence intervals except for Deepfakes (0.72 vs 0.81): interactions between features add little beyond a linear combination.
+
+![Frame AUC per configuration, task and compression level (dots: AUC of the repeat-averaged scores; bars: 95% cluster-bootstrap CI; dotted line: 0.5; dashed line: 95th percentile of the label-permutation null, c0).](figures/compression50/combination_featuresets.png)
+
+| Frame AUC, within level: all families (logreg) / best single feature | c0 | c23 | c40 |
+|---|---|---|---|
+| Deepfakes | 0.81 / 0.60 | 0.73 / 0.60 | 0.72 / 0.60 |
+| Face2Face | 0.78 / 0.69 | 0.63 / 0.57 | 0.59 / 0.55 |
+| FaceSwap | 0.75 / 0.68 | 0.66 / 0.60 | 0.60 / 0.56 |
+| NeuralTextures | 0.94 / 0.67 | 0.66 / 0.61 | 0.65 / 0.60 |
+| Real vs any fake | 0.77 / 0.61 | 0.63 / 0.61 | 0.61 / 0.60 |
+
+- Within a level, compression lowers the combined AUC from 0.75-0.94 (c0) to 0.63-0.73 (c23) and 0.59-0.72 (c40); the 95% intervals at c40 still exclude 0.5 for every task (lower bounds 0.56-0.68). Deepfakes is the most robust (0.72 at c40), in line with its wavelet, spatial and colour traces persisting to c40 (Section II.6); NeuralTextures loses most (0.94 to 0.66), as its strongest cues - chrominance residual texture and the resampling signature - are fine-scale details that H.264 quantisation removes. Resampling features alone are at chance from c23 on (0.49-0.53), as in Section II.6.
+- Combining remains useful under compression: at c40 the combined model is above the best single feature for every task (by 0.01-0.12), but the absolute level is modest.
+
+| Cross-compression transfer, frame AUC (logreg, all families) | train c0, test c40 | train c40, test c0 | train on all levels: test c0 / c23 / c40 |
+|---|---|---|---|
+| Deepfakes | 0.67 | 0.66 | 0.76 / 0.72 / 0.70 |
+| Face2Face | 0.55 | 0.56 | 0.71 / 0.63 / 0.59 |
+| FaceSwap | 0.56 | 0.56 | 0.69 / 0.63 / 0.59 |
+| NeuralTextures | 0.59 | 0.61 | 0.84 / 0.69 / 0.62 |
+| Real vs any fake | 0.58 | 0.52 | 0.74 / 0.64 / 0.61 |
+
+- Models do not transfer across compression levels: trained on c0 and tested on c40 they fall to 0.55-0.67 (below the models trained on c40 itself for every task), and trained on c40 they are no better on c0. Compression therefore changes the form of the traces, not only their strength - consistent with the low concordance of feature values across levels in Section II.6. Training on all three levels together recovers most of the within-level performance at c23 and c40 at some cost at c0 (NeuralTextures 0.84 instead of 0.94).
+
+![Cross-compression transfer of logistic regression on all features: rows = level of the training crops (mixed = all levels), columns = level of the test crops (always held-out split pairs); bold = within level.](figures/compression50/combination_transfer.png)
+
+![Frame AUC against compression level per task: best single feature (dashed), each family alone (grey), all families (blue: logistic regression; black: boosting).](figures/compression50/combination_vs_compression.png)
+
+Answer to the research question, revised: individually the properties are weak (Section II.11), but together they separate real from fake frames of unseen videos well at c0 (AUC 0.75-0.96, unseen identities, permutation-tested) - mainly through chrominance residual and multi-scale spatial statistics, with wavelet and resampling features largely redundant given those two. Under H.264 compression the joint information shrinks (0.59-0.72 at c40) and changes form, so a model must be trained on the compression level it is applied to. With 25 split pairs the intervals are about +-0.05; the comparison between families is more reliable than the exact AUC values.
