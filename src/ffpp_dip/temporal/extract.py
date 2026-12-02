@@ -8,6 +8,8 @@ Per target: (1) read the first, middle and last frame of every clip from the ORI
 (middle frame first); (2) one crop window per clip (1.3x enlarged square, shifted inside the frame, as in
 faces/), applied to every frame of that clip in the original and in all fakes; (3) clip features
 (features.clip_features). Frames are cropped while streaming, so no full-resolution clip is held in memory.
+With dataset.frame_map (fakes not index-aligned, DFD): clip starts are fake frame indices whose 8 frames map to 8
+consecutive original frames (aligned_clip_starts); the original's clip is read from j(start).
 
 Output (<outputs.dir>/<branch_dirs.temporal or "temporal">/):
   features.parquet   one row per (video, clip): ids + ts_* (clip-mean per-frame statistics, family tstatic)
@@ -47,6 +49,36 @@ def clip_starts(n_common: int, n_clips: int, clip_length: int, margin: int = 0) 
         return np.empty(0, dtype=np.int64)
     seg = span // k
     return np.array([int(margin) + i * seg + (seg - int(clip_length)) // 2 for i in range(k)], dtype=np.int64)
+
+
+def aligned_clip_starts(fmap: dict[int, int], n_clips: int, clip_length: int, margin: int = 0) -> np.ndarray:
+    """Clip starts (fake frame indices) for a fake that is not index-aligned with its original (DFD, frame map
+    k -> j(k)). A start s is admissible only if all clip_length fake frames s..s+L-1 have a match AND the matches
+    are consecutive original frames, j(s+i) = j(s) + i - so the real and the fake clip cover the same moments at
+    the same time step (a skipped or repeated fake frame would otherwise look like flicker). The range of
+    admissible starts is cut into n_clips equal segments; per segment the admissible start nearest its centre is
+    taken, skipping starts that would overlap an earlier clip."""
+    L = int(clip_length)
+    keys = np.array(sorted(fmap), dtype=np.int64)
+    if len(keys) < L:
+        return np.empty(0, dtype=np.int64)
+    ok = [int(k) for k in keys if all(fmap.get(int(k) + i) == fmap[int(k)] + i for i in range(L))]
+    lo, hi = keys.min() + int(margin), keys.max() - int(margin) - L + 1
+    cand = np.array([k for k in ok if lo <= k <= hi], dtype=np.int64)
+    if not len(cand):
+        return np.empty(0, dtype=np.int64)
+    seg = (cand.max() - cand.min() + 1) / int(n_clips)
+    chosen: list[int] = []
+    for i in range(int(n_clips)):
+        a, b = cand.min() + i * seg, cand.min() + (i + 1) * seg
+        inseg = cand[(cand >= a) & (cand < b)]
+        if not len(inseg):
+            continue
+        for c in inseg[np.argsort(np.abs(inseg - (a + b) / 2))]:
+            if all(abs(int(c) - x) >= L for x in chosen):
+                chosen.append(int(c))
+                break
+    return np.array(sorted(chosen), dtype=np.int64)
 
 
 def _init_worker(fcfg: dict) -> None:
@@ -89,32 +121,43 @@ def _video_crops(path, starts, L, boxes, out_size, interp) -> dict[int, list[np.
 
 
 def _target_job(args):
-    target, videos, root, tc, fcfg, detector = args
+    target, videos, root, tc, fcfg, detector, fmap = args
     det = detector if detector is not None else _DET
     L, n_common = int(tc["clip_length"]), int(min(v["n_frames_common"] for v in videos))
-    starts = clip_starts(n_common, int(tc["n_clips"]), L, int(tc["margin_frames"]))
+    if fmap is not None:   # fake not index-aligned: clip starts are fake indices, originals read at j(start)
+        starts = aligned_clip_starts(fmap, int(tc["n_clips"]), L, int(tc["margin_frames"]))
+    else:
+        starts = clip_starts(n_common, int(tc["n_clips"]), L, int(tc["margin_frames"]))
+
+    def vstart(v, s):      # first frame of clip s in video v
+        return int(fmap[int(s)]) if fmap is not None and v["role"] == "original" else int(s)
+
     ref = tc.get("box_reference")
     originals = [v for v in videos if v["role"] == "original"]
     orig = next((v for v in originals if ref and v["compression"] == ref), originals[0])
     clips, rows = [], []
     try:
-        boxes, info = _boxes(root / orig["rel_path"], starts, L, fcfg, det)
+        ob, oi = _boxes(root / orig["rel_path"], [vstart(orig, s) for s in starts], L, fcfg, det)
     except VideoReadError as exc:
         return [], [{"target_id": target, "clip_start": int(s), "status": "read_error", "error": str(exc)} for s in starts]
+    boxes = {int(s): ob[vstart(orig, s)] for s in starts if vstart(orig, s) in ob}
+    info = {int(s): oi[vstart(orig, s)] for s in starts if vstart(orig, s) in oi}
     for c, s in enumerate(starts):
         b = boxes.get(int(s))
-        clips.append({"target_id": target, "clip": c, "clip_start": int(s), "status": "ok" if b else "no_face",
-                      "box_compression": orig["compression"],
+        clips.append({"target_id": target, "clip": c, "clip_start": int(s), "original_clip_start": vstart(orig, s),
+                      "status": "ok" if b else "no_face", "box_compression": orig["compression"],
                       **({"crop_x0": b.x0, "crop_y0": b.y0, "crop_side": b.side, "crop_shifted": b.shifted,
                           **info[int(s)]} if b else {})})
     for v in videos:
+        vs = {int(s): vstart(v, s) for s in starts}
         try:
-            crops = _video_crops(root / v["rel_path"], starts, L, boxes, int(fcfg["output_size"]), fcfg["interpolation"])
+            got = _video_crops(root / v["rel_path"], list(vs.values()), L,
+                               {vs[s]: b for s, b in boxes.items()}, int(fcfg["output_size"]), fcfg["interpolation"])
         except VideoReadError as exc:
             log.warning("%s: %s", v["rel_path"], exc)
             continue
         for c, s in enumerate(starts):
-            cr = crops.get(int(s))
+            cr = got.get(vs[int(s)])
             if not cr or len(cr) != L:
                 continue
             feats = clip_features(cr, float(tc["inner_frac"]), tuple(tc["band"]))
@@ -122,7 +165,8 @@ def _target_job(args):
                          "match_key": f"{v['compression']}/{target}/clip{c:02d}", "target_id": target,
                          "source_id": v["source_id"], "role": v["role"], "method": v["method"],
                          "compression": v["compression"], "split": v.get("split"), "rel_path": v["rel_path"],
-                         "clip": c, "clip_start": int(s), "frame_index": int(s) + L // 2, **feats})
+                         "clip": c, "clip_start": int(s), "video_clip_start": vs[int(s)],
+                         "frame_index": vs[int(s)] + L // 2, **feats})
     return rows, clips
 
 
@@ -152,10 +196,19 @@ def run_extract(cfg: dict, detector=None, workers: int = 1) -> dict:
     manifest = read_table(output_paths(cfg)["manifest"])
     groups = video_groups(manifest, tc.get("targets"), across_levels=bool(tc.get("box_reference")))
     root = dataset_root(cfg)
+    fmaps = None
+    if cfg["dataset"].get("frame_map", {}).get("enabled"):
+        from ..pipeline import _frame_map_path
+        fm = read_table(_frame_map_path(cfg))
+        fm = fm[fm["valid"].astype(bool)]
+        fmaps = {str(t): dict(zip(g["fake_index"].astype(int), g["orig_index"].astype(int)))
+                 for t, g in fm.groupby("target_id")}
+        groups = [(t, v) for t, v in groups if t in fmaps]
     log.info("temporal: %d targets, %d videos, %d clips x %d frames, %d workers", len(groups),
              sum(len(v) for _, v in groups), int(tc["n_clips"]), int(tc["clip_length"]), workers)
     t0 = time.time()
-    jobs = [(t, v, root, tc, fcfg, detector if workers <= 1 else None) for t, v in groups]
+    jobs = [(t, v, root, tc, fcfg, detector if workers <= 1 else None, fmaps.get(t) if fmaps else None)
+            for t, v in groups]
     rows, clips = [], []
     if workers > 1 and detector is None:
         with Pool(workers, initializer=_init_worker, initargs=(fcfg,)) as pool:
@@ -165,7 +218,7 @@ def run_extract(cfg: dict, detector=None, workers: int = 1) -> dict:
                 log.info("[progress] %d/%d targets (%.0fs)", n, len(jobs), time.time() - t0)
     else:
         if detector is None:
-            jobs = [(t, v, root, tc, fcfg, build_detector(fcfg, threads=1)) for t, v, *_ in jobs]
+            jobs = [(t, v, root, tc, fcfg, build_detector(fcfg, threads=1), fm) for t, v, _r, _t, _f, _d, fm in jobs]
         for n, job in enumerate(jobs, 1):
             r, c = _target_job(job)
             rows += r

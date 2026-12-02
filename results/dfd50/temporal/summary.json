@@ -1,0 +1,40 @@
+{
+  "clips_status": {
+    "ok": 385
+  },
+  "faces": {
+    "boundary": "shift",
+    "detector": "mtcnn",
+    "enlarge": 1.3,
+    "output_size": 224
+  },
+  "git": {
+    "commit": "2af860e425ea6bb9e7f8216193aa4f8d0a03aba1",
+    "dirty": true
+  },
+  "n_features": {
+    "temporal": 42,
+    "tstatic": 11
+  },
+  "n_rows": 1540,
+  "n_targets": 49,
+  "rows_by_method": {
+    "DeepFakeDetection": 770,
+    "original": 770
+  },
+  "seconds": 201.5,
+  "settings": {
+    "band": [
+      0.6,
+      0.9
+    ],
+    "box_reference": "c23",
+    "clip_length": 8,
+    "inner_frac": 0.5,
+    "margin_frames": 0,
+    "n_clips": 8,
+    "targets": null,
+    "workers": "auto"
+  },
+  "slurm_job_id": "112205"
+}

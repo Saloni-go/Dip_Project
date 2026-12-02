@@ -33,7 +33,8 @@ EXTRA = {"main50/grid16_d_ratio.png": H / "main50" / "d_ratio.png",
          "compression50/temporal_key_effects.png": H.parent / "temporal_summary" / "compression50" / "key_effects.png",
          # Section II.19 (cross-dataset, DFD), written by scripts/cross_dataset.py to ~/dip_dfd on ADA
          "dfd50/transfer.png": Path.home() / "dip_dfd/outputs/dfd50/cross_dataset/transfer.png",
-         "dfd50/replication_scatter.png": Path.home() / "dip_dfd/outputs/dfd50/cross_dataset/replication_scatter.png"}
+         "dfd50/replication_scatter.png": Path.home() / "dip_dfd/outputs/dfd50/cross_dataset/replication_scatter.png",
+         "dfd50/temporal_transfer.png": Path.home() / "dip_dfd/outputs/dfd50/cross_dataset_temporal/transfer.png"}
 for name, src in list(FIGS.items()) + list(EXTRA.items()):
     p = V / src
     if not p.is_file():

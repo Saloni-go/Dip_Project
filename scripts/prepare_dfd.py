@@ -28,7 +28,6 @@ import json
 import os
 import random
 import sys
-import tempfile
 import time
 import urllib.request
 from collections import defaultdict
@@ -78,27 +77,33 @@ def remote_size(url: str) -> int | None:
         return None
 
 
-def fetch(url: str, dest: Path, tries: int = 3) -> tuple[int, int | None]:
-    """Download url to dest (atomic); returns (local size, server size)."""
+def fetch(url: str, dest: Path, tries: int = 20) -> tuple[int, int | None]:
+    """Download url to dest; returns (local size, server size). Resumable: data goes to .<name>.part and an
+    interrupted transfer continues with an HTTP Range request (slow or unstable links, raw videos of ~0.7 GB)."""
     size = remote_size(url)
     if dest.is_file() and size is not None and dest.stat().st_size == size:
         return size, size
     dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(f".{dest.name}.part")
     for attempt in range(1, tries + 1):
-        fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".part_")
+        have = part.stat().st_size if part.is_file() else 0
         try:
-            with urllib.request.urlopen(url, timeout=120) as r, os.fdopen(fd, "wb") as fh:
-                while chunk := r.read(1 << 20):
-                    fh.write(chunk)
-            got = Path(tmp).stat().st_size
+            req = urllib.request.Request(url, headers={"Range": f"bytes={have}-"} if have else {})
+            with urllib.request.urlopen(req, timeout=120) as r:
+                if have and r.status != 206:        # server ignored the range: start over
+                    have = 0
+                with open(part, "ab" if have else "wb") as fh:
+                    while chunk := r.read(1 << 20):
+                        fh.write(chunk)
+            got = part.stat().st_size
             if size is not None and got != size:
                 raise OSError(f"size {got} != server {size}")
-            os.replace(tmp, dest)
+            os.replace(part, dest)
             return got, size
-        except Exception as exc:  # noqa: BLE001
-            Path(tmp).unlink(missing_ok=True)
-            print(f"  retry {attempt}/{tries} {url}: {exc}", flush=True)
-            time.sleep(10 * attempt)
+        except Exception as exc:  # noqa: BLE001 - keep the partial file, resume on the next attempt
+            print(f"  attempt {attempt}/{tries} {url}: {exc} (have {part.stat().st_size if part.is_file() else 0} bytes)",
+                  flush=True)
+            time.sleep(min(300, 15 * attempt))
     raise RuntimeError(f"download failed: {url}")
 
 
@@ -145,6 +150,7 @@ def main(argv=None) -> int:
                 got, size = fetch(url, dest)
                 total += got
                 manifest.append(f"{comp}\t{cat}\t{dest.stem}\t200\t{size if size is not None else ''}")
+            print(f"[{time.strftime('%F %T')}] {comp} pair {r['id']} done ({total / 1e9:.2f} GB)", flush=True)
         print(f"[{time.strftime('%F %T')}] {comp}: {len(todo)} pairs done, {total / 1e9:.2f} GB so far", flush=True)
     (out / "server_manifest.tsv").write_text("compression\tcategory\tname\thttp_status\tsize_bytes\n"
                                              + "\n".join(manifest) + "\n")

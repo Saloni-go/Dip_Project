@@ -402,10 +402,18 @@ family, best single feature; frame / video / paired AUC with cluster-bootstrap C
 c23 differences have the same sign on DFD (92% also supported), but models transfer only weakly (AUC 0.51-0.58
 vs 0.62 within DFD); paired AUC 0.72-0.75 - the change is shared, the baseline is dataset-specific.
 
+Temporal analysis on DFD (`configs/dfd_temporal.yaml`, c23 / c40): clips only where the 8 fake frames map to 8
+consecutive original frames (`temporal/extract.py`, `aligned_clip_starts`). The FF++ flicker of Deepfakes /
+FaceSwap does not recur (DFD fakes are too smooth instead); clip models transfer better than frame models (FF++
+Deepfakes -> DFD AUC 0.70, DFD -> FF++ Deepfakes 0.84). Raw DFD (`configs/dfd_temporal_raw.yaml`,
+`scripts/slurm/dfd_temporal_chain.sh`, 20 pairs on /share1) is prepared but was not downloadable at a usable speed.
+
 ```bash
 python scripts/prepare_dfd.py --out ~/dip_dfd/data/DFD --comps c23 c40     # login node, ~0.85 GB
 bash scripts/slurm/dfd_chain.sh                                            # validate -> ... -> cross_dataset
 SKIP_VALIDATE=1 bash scripts/slurm/dfd_chain.sh                            # resume after validation
+STORE=$HOME/dip_dfd CONFIG=configs/dfd_temporal.yaml sbatch scripts/slurm/temporal.sbatch      # temporal, c23/c40
+FFPP_SET=temporal_comp CONFIG=configs/dfd_temporal.yaml sbatch scripts/slurm/cross_dataset.sbatch
 ```
 (The validation job exits 1 when any pair is unusable - here the 29-frame fake - while still writing everything
 the next steps need; hence `SKIP_VALIDATE`.)
@@ -424,5 +432,5 @@ the next steps need; hence `SKIP_VALIDATE`.)
 ## Possible extensions (not done)
 
 1. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
-2. Further datasets (Celeb-DF, DFDC, DeeperForensics), DFD at raw quality, and the temporal analysis on DFD (needs a
-   frame map for consecutive frames); temporal analysis with longer clips or I-frame-aligned clips.
+2. Further datasets (Celeb-DF, DFDC, DeeperForensics); DFD at raw quality (prepared: `configs/dfd_temporal_raw.yaml`),
+   which would test the chroma flicker of II.16; temporal analysis with longer clips or I-frame-aligned clips.

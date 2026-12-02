@@ -9,7 +9,8 @@
 #      never overwriting newer files)
 #      and removes the job dir - finished shards of an interrupted job are kept, so re-submission resumes.
 #      If any sync fails the job dir is KEPT (node-local) and its path is printed. Optional: STORE_OUT (other
-#      destination, e.g. home when the /share1 file quota is full), OUT_ONLY (sync back one subdirectory only).
+#      destination, e.g. home when the /share1 file quota is full), OUT_ONLY (sync back one subdirectory only),
+#      STORE_DATA (stage data/ from another store than outputs/).
 # Transfers go over ssh to the login node ($STORE_HOST, key-based; set up 2026-11-07).
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$HOME/Dip_Project}"
@@ -20,6 +21,7 @@ echo "[$(date '+%F %T')] job ${SLURM_JOB_ID:-local} on $(hostname), cpus=${SLURM
 
 STORE_HOST="${STORE_HOST:-ada-gw2.iiit.ac.in}"
 STORE="${STORE:-/share1/saloni.goyal/dip_ffpp}"
+STORE_DATA="${STORE_DATA:-$STORE}"   # where data/ is staged from (e.g. /share1 data with outputs kept in $HOME)
 if [[ "${STAGE:-1}" != "0" && ! -d /share1 ]]; then
   NEED_GB="${NEED_GB:-45}"   # data cache (~29 GB for 50 ids) + outputs
   SCR=""
@@ -40,7 +42,8 @@ if [[ "${STAGE:-1}" != "0" && ! -d /share1 ]]; then
   t0=$(date +%s)
   if [[ "${STAGE_DATA:-1}" != "0" ]]; then
     # skip the official downloader's partial files (tmpXXXXXXXX); exit 24 = files vanished during copy (harmless)
-    ( flock 9; eval $RS --exclude="'tmp????????'" "$STORE_HOST:$STORE/data/" "$SCR/data/" || [[ $? == 24 ]] ) 9>"$SCR/data.lock"
+    # .*.part: partial files of scripts/prepare_dfd.py
+    ( flock 9; eval $RS --exclude="'tmp????????'" --exclude="'.*.part'" "$STORE_HOST:$STORE_DATA/data/" "$SCR/data/" || [[ $? == 24 ]] ) 9>"$SCR/data.lock"
   fi
   # Only this study's outputs (outputs.dir of $CONFIG) are staged - never the whole outputs/ tree,
   # so a job cannot write stale copies of OTHER studies back (bug found 2026-11-07).

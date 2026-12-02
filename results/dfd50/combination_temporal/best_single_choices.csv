@@ -1,0 +1,15 @@
+train_level,task,feature_set,feature,n_folds,train_auc_mean
+c23,DeepFakeDetection,all,ts_hh,15,0.23292150949676643
+c23,DeepFakeDetection,temporal,tp_Cr_hp_kurt_dabs,8,0.29803157838737937
+c23,DeepFakeDetection,temporal,tp_Cr_hp_kurt_sd,3,0.2891655050370112
+c23,DeepFakeDetection,temporal,tp_Cb_hp_dabs,2,0.3045874764848159
+c23,DeepFakeDetection,temporal,tp_hh_dabs,2,0.31114830661227294
+c23,DeepFakeDetection,tstatic,ts_hh,15,0.23292150949676643
+c40,DeepFakeDetection,all,ts_hh,13,0.35052001867472676
+c40,DeepFakeDetection,all,ts_Cr_hp_kurt,2,0.34536096720012943
+c40,DeepFakeDetection,temporal,tp_Cr_hp_kurt_sd,14,0.3773161116598153
+c40,DeepFakeDetection,temporal,tp_hh_dabs,1,0.39665681268476216
+c40,DeepFakeDetection,tstatic,ts_hh,13,0.35052001867472676
+c40,DeepFakeDetection,tstatic,ts_Cr_hp_kurt,2,0.34536096720012943
+mixed,DeepFakeDetection,all,ts_hh,10,0.31378160270698807
+mixed,DeepFakeDetection,all,ts_Cr_hp_kurt,5,0.3059184832836629

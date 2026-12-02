@@ -140,8 +140,11 @@ def plots(rep, rep_pairs, tr, wi, out):
     apply_style()
     levels = sorted(tr["level"].unique())
     a = tr[(tr["direction"] == "ffpp_to_dfd") & (tr["model"] == "logreg")]
-    fsl = ["all", "wavelet", "spatial", "resampling", "colour"]
-    fig, axes = plt.subplots(1, len(levels), figsize=(4.6 * len(levels), 3.4), sharey=True, squeeze=False)
+    order = ["all", "wavelet", "spatial", "resampling", "colour", "tstatic", "temporal"]
+    present = set(a["feature_set"])
+    fsl = [f for f in order if f in present] + sorted(present - set(order))
+    fig, axes = plt.subplots(1, len(levels), figsize=(max(4.6, 0.9 * len(fsl) + 1.5) * len(levels), 3.4), sharey=True,
+                             squeeze=False)
     for j, lv in enumerate(levels):
         ax = axes[0, j]
         for q, t in enumerate(FF_TASKS):
@@ -163,7 +166,8 @@ def plots(rep, rep_pairs, tr, wi, out):
         ax.set_xticks(range(len(fsl)))
         ax.set_xticklabels(fsl, rotation=20)
         ax.set_title(lv, fontweight="bold")
-        ax.set_ylabel("frame AUC on DFD") if j == 0 else None
+        unit = "clip" if {"temporal", "tstatic"} & set(fsl) else "frame"   # temporal studies: one row = clip
+        ax.set_ylabel(f"{unit} AUC on DFD") if j == 0 else None
     fig.legend(loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.12), fontsize=7.5)
     fig.suptitle("FF++-trained models tested on DFD (95% cluster-bootstrap CI) vs DFD's own cross-fitted AUC",
                  fontsize=9, color=INK_2)

@@ -1,0 +1,23 @@
+# Temporal analysis on DFD at c23 / c40 (report Section II.19): do the frame-to-frame traces of Section II.16
+# recur in another dataset? Same 49 pairs as configs/dfd50.yaml; one crop window per clip from the c23 original,
+# reused at c40 (as box_reference c0 in configs/temporal_compression50.yaml). Fakes are matched to the original's
+# frames by the frame map, and a clip is used only where its 8 fake frames show 8 CONSECUTIVE original frames
+# (temporal/extract.py, aligned_clip_starts). Compared with FF++ at the same levels (temporal_compression50).
+# Raw DFD (configs/dfd_temporal_raw.yaml) would test the chroma flicker of II.16, which FF++ shows mainly at c0.
+#   STORE=$HOME/dip_dfd CONFIG=configs/dfd_temporal.yaml sbatch scripts/slurm/temporal.sbatch
+#   FFPP_SET=temporal_comp CONFIG=configs/dfd_temporal.yaml sbatch scripts/slurm/cross_dataset.sbatch
+base: configs/dfd50.yaml
+temporal:
+  n_clips: 8
+  clip_length: 8
+  targets: null
+  box_reference: c23
+branch_dirs: {temporal: temporal, tstatic: temporal}
+evaluation:
+  dir_name: evaluation_temporal
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/dfd50/evaluation_temporal}
+combination:
+  dir_name: combination_temporal
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/dfd50/combination_temporal}
