@@ -288,7 +288,8 @@ null, in-fold single best feature, leave-one-family-out, cross-method transfer a
 it does not touch the II.13 pipeline (`src/ffpp_dip/combination/`). Details: [`docs/combination_cv.md`](docs/combination_cv.md).
 
 ```bash
-sbatch scripts/slurm/combination_cv.sbatch
+python3 -m venv ~/venvs/combcv && ~/venvs/combcv/bin/pip install -r requirements-combination_cv.txt   # once; no conda
+mkdir -p logs && sbatch scripts/slurm/combination_cv.sbatch   # FEATURES=/path/to/main50 if the features are elsewhere
 ```
 
 ## Running on ADA (always via SLURM, from the repo root)

@@ -1,0 +1,12 @@
+# Minimal pip environment for the combination_cv study only (no conda needed; Python 3.10 or 3.11).
+# Same versions as environment.yml, so results match the conda environment.
+#   python3 -m venv ~/venvs/combcv && ~/venvs/combcv/bin/pip install -r requirements-combination_cv.txt
+numpy==1.26.4
+scipy==1.13.1
+pandas==2.2.2
+pyarrow==16.1.0
+matplotlib==3.9.2
+pyyaml==6.0.2
+scikit-learn==1.5.2
+joblib==1.4.2
+threadpoolctl==3.5.0
