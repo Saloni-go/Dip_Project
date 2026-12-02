@@ -34,6 +34,8 @@ The colour branch stores a fixed-bin histogram of every channel and every high-p
 
 ### II.10 Where the resampling detector fires: locations of significant spectral correlations
 
+These peak locations explain the calls under the original rule. With N/16 suppression added in Section II.14, few genuine crops are flagged at any level (1.5%, 1.6%, 2.0%). NeuralTextures retains a broad distribution of c0 peaks at non-grid positions. At c23 and c40 its rate is close to that of genuine crops.
+
 Besides the strength (NFA), the method gives the location of the most significant correlation, d*/N, which for a genuinely resampled image is determined by the resampling factor (d = +-M mod N).
 
 | Detected crops (c0, epsilon = 1) | Real | Deepfakes | Face2Face | FaceSwap | NeuralTextures |
@@ -49,7 +51,7 @@ Besides the strength (NFA), the method gives the location of the most significan
 
 ### II.11 Are these properties useful for classification?
 
-The proposal's research question asks which low-level properties differ "enough to be useful for classification". Without training a classifier (outside the scope set for this project), single-feature separability answers it directly. Two measures are reported for the 1,771 supported features:
+The proposal asks which low-level properties differ enough to be useful for classification. This section measures separability for each of the 1,771 supported features. Section II.13 evaluates how much information the features carry together.
 
 - unpaired AUC = probability that a random fake frame has a larger value than a random real frame (the situation of a detector that sees one image);
 - paired AUC = share of matched pairs in which the fake frame is larger than its own original frame (requires the original - an upper bound, not a usable detector).
@@ -182,6 +184,8 @@ Costs and limitations of the fix:
 Conclusion of the fix: with H.264 grid suppression the resampling detector becomes specific (1-2% false alarms at every level, previously 8-33%), its one genuine finding - the NeuralTextures resampling signature in uncompressed video - is confirmed and strengthened, and the remaining resampling "effects" for the other methods and at c23 / c40 are shown to have been codec traces. The price is a lower sensitivity to genuine resampling at the suppressed distances. The original results are kept above for transparency; for resampling conclusions this section supersedes them.
 
 ### II.15 How many independent findings?
+
+The original count of 1,771 supported c0 feature–method tests represents 765 clusters at the frame-level |rho| = 0.8 cutoff and about 414 effective dimensions. After the grid correction, 1,742 tests correspond to 745 frame-level clusters or 538 video-level clusters and about 401 effective frame-level dimensions. These are redundancy estimates within methods, and their units differ from the corrected significance counts.
 
 Features within a family are strongly correlated (the same sub-band or residual summarised by mean, energy, percentiles, ...), so the counts of supported features overstate the number of independent findings. To quantify this, for every method the supported c0 features (after the fix of Section II.14) were correlated across matched frames - the difference between each fake frame and its own original frame, so that video content cancels and the correlation reflects how the manipulation moves features together - and summarised in two ways. Clusters: average-linkage hierarchical clustering on 1 - |Spearman rho|, cut at a mean within-cluster |rho| of 0.8 (0.5, 0.7, 0.9 as sensitivity) - columns 'Clusters 0.5' and 'Clusters 0.8' below, one representative per cluster (largest |d_av|). Effective number of independent tests M_eff (Galwey 2009): (sum of sqrt(eigenvalue))^2 / sum of eigenvalues of the correlation matrix - M for M uncorrelated features, 1 for one feature repeated. Frame-to-frame noise lowers correlations, so frame-level numbers are upper bounds; the same clustering on per-video mean differences (32-50 video pairs; M_eff is then capped by the number of pairs and not reported) gives lower values. Code: src/ffpp_dip/evaluation/independence.py, scripts/independent_findings.py.
 

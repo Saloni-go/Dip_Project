@@ -1,5 +1,7 @@
 ### II.6 Compression: c0 versus c23 versus c40 (50 targets)
 
+The original resampling counts below diagnose the codec confound. With the corrected N/16 rule (Section II.14), genuine c40 calls fall from 32.6% to 2.0%. The c23 and c40 rates are 1.2–2.1% across the manipulated groups, including NeuralTextures. The c0 NeuralTextures signature survives the correction.
+
 The compression study re-ran the full pipeline on the c0, c23 and c40 copies of the same 50 targets with one configuration: identical frame indices, crop windows detected at c0 and reused at c23 / c40 (0 of 6,848 windows differ across levels), identical feature definitions. All controls passed, and the c0 results reproduce the main study exactly (same 1,771 supported features, Spearman correlation of effect sizes 1.0).
 
 | Supported features | c0 | c23 | c40 |
@@ -43,6 +45,6 @@ What happens to each supported real-vs-fake difference (stability classes, all f
 - Sampling is exact at every level: index-to-time error below 1 microsecond and no frame-count disagreement between decoders (20,544 sampled frames).
 - 97.4% of sampled frames show the same moment in the c0 and c23 / c40 copies (13,341 of 13,696 compared; the rest best match a neighbouring frame, typically in near-static scenes); median PSNR to c0: 43.3 dB at c23, 32.8 dB at c40.
 - Frame types: c0 is 0.45% I-frames and 99.55% P-frames; c23 and c40 are 0.45% I, 32.4% P and 67.2% B-frames.
-- Frame type matters under compression: for the sampled frames that are I-frames, compression changes the features less than for P/B-frames - in 3,019 of 3,112 significant comparisons (of 11,340) the change on I-frames was smaller, typically about half (median ratio 0.45). Because uniform sampling picks almost only P/B-frames, our compressed-level results describe predicted frames; with so few I-frames an I-frame-only analysis remains infeasible.
+- Frame type matters under compression: for the sampled frames that are I-frames, compression changes the features less than for P/B-frames - in 3,019 of 3,112 significant comparisons (of 11,340) the change on I-frames was smaller, typically about half (median ratio 0.45). Uniform sampling gives predominantly P/B-frames. Section II.21 addresses the limited coverage of shared I-frames through a separate controlled re-encoding pilot.
 
 ![Share of I, P and B frames among the sampled frames per compression level and category.](figures/compression50/frame_types.png)

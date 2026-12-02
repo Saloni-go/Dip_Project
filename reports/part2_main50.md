@@ -37,6 +37,8 @@ With 32-50 video pairs per method the tests have real power: 1,462 differences s
 
 ### II.3 Results by family and method (c0)
 
+The tables in this section preserve the original N/8-grid comparison. After N/16 suppression, supported resampling features for Deepfakes, Face2Face, FaceSwap and NeuralTextures are 5, 0, 4 and 13, respectively. NeuralTextures remains the only method with a clear c0 excess of resampling calls (42.8% of native crops versus 1.5% on originals). Section II.14 gives the corrected results.
+
 | Supported features (BY-robust) | Deepfakes (50) | Face2Face (32) | FaceSwap (50) | NeuralTextures (32) |
 |---|---|---|---|---|
 | Wavelet (246) | 128 (109) | 154 (133) | 55 (18) | 177 (166) |
@@ -63,7 +65,9 @@ For NeuralTextures the minimum log10 NFA drops from -0.05 (real) to -9.4 (fake):
 
 ![Resampling detection rates (Wilson 95% intervals), main study.](figures/main50/detection_rates.png)
 
-### II.4 Replication of the pilot findings
+<!-- pagebreak -->
+
+### II.4 Pilot findings in the expanded study
 
 | Pilot-supported features | Pilot | Supported again at 50 ids |
 |---|---|---|
@@ -74,9 +78,11 @@ For NeuralTextures the minimum log10 NFA drops from -0.05 (real) to -9.4 (fake):
 | Resampling - NeuralTextures | 13 | 13 |
 | All | 467 | 432 (93%; 457 = 98% with the same direction) |
 
-The pilot's effect sizes predict the main study's well (Spearman correlation of d_av over features: wavelet 0.88, spatial 0.84, resampling 0.89, colour 0.75). What changed with power is mainly what the pilot could not see: Deepfakes and colour effects, which were too small to detect with 7-10 pairs.
+The pilot's effect sizes agree with those from the expanded sample (Spearman correlation of d_av over features: wavelet 0.88, spatial 0.84, resampling 0.89, colour 0.75). The extra targets increased power to detect smaller Deepfakes and colour effects. The 50-target sample includes the 10 pilot targets. Section II.20 uses a separate held-out sample.
 
 ### II.5 Common versus method-specific artifacts
+
+The counts below are from the original comparison. The grid-corrected resampling branch leaves zero supported Face2Face resampling features and retains the NeuralTextures effect. The other three feature families are unaffected by the grid change. Sections II.14 and II.15 give the corrected feature counts and account for redundancy.
 
 | Family (c0) | common to all 4 | shared by 2-3 | specific to 1 | opposite signs | none |
 |---|---|---|---|---|---|

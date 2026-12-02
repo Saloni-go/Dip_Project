@@ -85,7 +85,7 @@ What the models rely on, next to the statistics of II.3 (supported features per 
 
 Feature level: Spearman correlation of the mean |standardised LR coefficient| with the report's |d_av| and |unpaired AUC - 0.5|, and how many of the 20 largest coefficients are 'supported' features:
 
-| Method | rho(|coef|, |d_av|) | rho(|coef|, |AUC-0.5|) | Top-20 supported | All supported |
+| Method | rho(abs. coef., abs. d_av) | rho(abs. coef., abs. AUC deviation) | Top-20 supported | All supported |
 |---|---|---|---|---|
 | Deepfakes | 0.13 | 0.18 | 70% | 29% |
 | Face2Face | 0.18 | 0.16 | 100% | 63% |
@@ -111,6 +111,3 @@ Summary of the numbers:
 - FaceSwap: best single feature 0.66, four families LR 0.77 / GBM 0.80 (video AUC); null 95th percentile 0.61.
 - NeuralTextures: best single feature 0.65, four families LR 0.90 / GBM 0.97 (video AUC); null 95th percentile 0.58.
 - Any fake (all four): best single feature 0.61, four families LR 0.76 / GBM 0.77 (video AUC); null 95th percentile 0.57.
-
-<!-- DISCUSSION: written after inspecting the run (see reports/part2_combination_cv_discussion.md) -->
-
