@@ -1,0 +1,16 @@
+{
+  "branch": "colour",
+  "config_hash": "7cb0d5b804748a01",
+  "elapsed_s": 2598.6,
+  "n_feature_columns": 392,
+  "n_rows": 20544,
+  "n_shards": 10,
+  "rows_by_method": {
+    "Deepfakes": 4800,
+    "Face2Face": 3072,
+    "FaceSwap": 4800,
+    "NeuralTextures": 3072,
+    "original": 4800
+  },
+  "slurm_job_id": "63879"
+}

@@ -1,0 +1,17 @@
+family,compression,pattern,n
+colour,c0,mixed_sign,41
+colour,c0,none,102
+colour,c0,shared,139
+colour,c0,specific,110
+resampling,c0,mixed_sign,12
+resampling,c0,none,2
+resampling,c0,shared,2
+resampling,c0,specific,1
+spatial,c0,mixed_sign,24
+spatial,c0,none,70
+spatial,c0,shared,166
+spatial,c0,specific,219
+wavelet,c0,mixed_sign,59
+wavelet,c0,none,41
+wavelet,c0,shared,111
+wavelet,c0,specific,35

@@ -1,0 +1,13 @@
+{
+  "branch": "colour",
+  "config_hash": "8d8321289c5b9669",
+  "elapsed_s": 692.0,
+  "n_feature_columns": 392,
+  "n_rows": 6272,
+  "n_shards": 10,
+  "rows_by_method": {
+    "DeepFakeDetection": 3136,
+    "original": 3136
+  },
+  "slurm_job_id": "111818"
+}

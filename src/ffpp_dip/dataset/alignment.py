@@ -84,3 +84,76 @@ def check_pairs(pairs: pd.DataFrame, root: str | Path, s: dict) -> pd.DataFrame:
                      "manip_n_frames": r["manip_n_frames"], **res})
         log.info("alignment %s: %s", r["pair_id"], {k: res.get(k) for k in ("frac_zero_ok", "modal_best_offset", "median_psnr0", "aligned")})
     return pd.DataFrame(rows)
+
+
+# ---- frame maps for datasets whose fakes are NOT index-aligned (DeepFakeDetection) ----------------------------
+#
+# DFD fakes are shorter than their originals and start at a pair-specific frame (offsets 0-150 frames observed,
+# sometimes drifting within a video), so check_pair would mark most pairs misaligned. Instead of dropping them,
+# frame_map_pair finds for EVERY fake frame k the original frame j(k) that shows the same moment: both videos are
+# decoded in full (grey, downscaled), PSNR(fake k, original j) for all (k, j) in one matrix product, j(k) = argmax.
+# Only the face differs between matching frames, so the right j stands out; a match is accepted when
+#   psnr      >= min_psnr_db                      (the frames are the same picture outside the face)
+#   margin    >= min_margin_db                    (best PSNR minus the best PSNR more than 2 frames away:
+#                                                  rules out ambiguous matches in near-static footage)
+#   |offset(k) - rolling median of offsets| <= max_dev   (offset = j - k; the time mapping is locally smooth)
+
+
+def _grey_stack(path: Path, n: int, downscale: int) -> np.ndarray:
+    out = [_grey(f, downscale) for _, f in iter_frames_at(path, range(n))]   # float64: exact MSE via |a|^2+|b|^2-2ab
+    return np.stack(out).reshape(len(out), -1)
+
+
+def frame_map_pair(orig: Path, fake: Path, n_orig: int, n_fake: int, s: dict) -> pd.DataFrame:
+    O = _grey_stack(orig, n_orig, int(s["downscale"]))
+    F = _grey_stack(fake, n_fake, int(s["downscale"]))
+    d = O.shape[1]
+    mse = ((F ** 2).sum(1)[:, None] + (O ** 2).sum(1)[None, :] - 2.0 * F @ O.T) / d
+    psnr = 10 * np.log10(255.0 ** 2 / np.maximum(mse, 1e-6))
+    j = psnr.argmax(1)
+    best = psnr[np.arange(len(F)), j]
+    cols = np.arange(psnr.shape[1])[None, :]
+    far = np.where(np.abs(cols - j[:, None]) > 2, psnr, -np.inf)
+    margin = best - far.max(1)
+    off = j - np.arange(len(F))
+    w = int(s["window"])
+    med = pd.Series(off).rolling(2 * w + 1, center=True, min_periods=1).median().to_numpy()
+    ok = (best >= float(s["min_psnr_db"])) & (margin >= float(s["min_margin_db"])) & (np.abs(off - med) <= int(s["max_dev"]))
+    return pd.DataFrame({"fake_index": np.arange(len(F)), "orig_index": j, "offset": off, "psnr": best,
+                         "margin": margin, "valid": ok})
+
+
+def _map_one(r: dict, root: Path, s: dict):
+    cv2.setNumThreads(1)
+    try:
+        m = frame_map_pair(root / r["original_rel_path"], root / r["manipulated_rel_path"],
+                           int(r["orig_n_frames"]), int(r["manip_n_frames"]), s)
+    except Exception as exc:  # noqa: BLE001 - recorded, pair becomes unusable
+        return None, {"target_id": r["target_id"], "method": r["method"], "n_valid": 0,
+                      "detail": f"{type(exc).__name__}: {exc}"}
+    m.insert(0, "method", r["method"])
+    m.insert(0, "target_id", r["target_id"])
+    v = m[m["valid"]]
+    return m, {"target_id": r["target_id"], "method": r["method"], "orig_n_frames": r["orig_n_frames"],
+               "manip_n_frames": r["manip_n_frames"], "n_valid": int(len(v)), "valid_share": float(m["valid"].mean()),
+               "offset_min": int(v["offset"].min()) if len(v) else None,
+               "offset_max": int(v["offset"].max()) if len(v) else None,
+               "offset_median": float(v["offset"].median()) if len(v) else None,
+               "psnr_median": float(m["psnr"].median()), "margin_median": float(m["margin"].median()), "detail": ""}
+
+
+def build_frame_maps(pairs: pd.DataFrame, root: str | Path, s: dict, compression: str,
+                     workers: int = 1) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Frame maps of every usable pair at one compression level (used for all levels of the target), one pair
+    per worker process. Returns (map rows, per-pair summary)."""
+    from joblib import Parallel, delayed
+
+    root = Path(root)
+    sel = pairs[pairs["usable"].astype(bool) & (pairs["compression"] == compression)]
+    res = Parallel(n_jobs=max(1, int(workers)), backend="loky")(
+        delayed(_map_one)(r, root, s) for r in sel.to_dict("records"))
+    maps = [m for m, _ in res if m is not None]
+    summ = pd.DataFrame([x for _, x in res])
+    for x in summ.to_dict("records"):
+        log.info("frame map %s: %s", x["target_id"], x)
+    return (pd.concat(maps, ignore_index=True) if maps else pd.DataFrame()), summ

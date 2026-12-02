@@ -1,0 +1,20 @@
+{
+  "fdr_alpha": 0.05,
+  "levels": [
+    "frame",
+    "video"
+  ],
+  "n_features": 246,
+  "note": "descriptive real-vs-fake feature comparison; no classifier is trained",
+  "pairs_per_method": {
+    "DeepFakeDetection": 3136
+  },
+  "significant_per_method": {
+    "frame": {
+      "DeepFakeDetection": 222
+    },
+    "video": {
+      "DeepFakeDetection": 188
+    }
+  }
+}

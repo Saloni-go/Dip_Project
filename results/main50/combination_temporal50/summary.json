@@ -1,0 +1,79 @@
+{
+  "config": {
+    "Cs": [
+      0.001,
+      0.01,
+      0.1,
+      1.0
+    ],
+    "dir_name": "combination_temporal50",
+    "families": [
+      "tstatic",
+      "temporal"
+    ],
+    "family_ablation": true,
+    "hgb": {
+      "l2_regularization": 1.0,
+      "learning_rate": 0.05,
+      "max_iter": 300,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 40
+    },
+    "hgb_feature_sets": [
+      "all"
+    ],
+    "inner_folds": 3,
+    "levels": null,
+    "max_iter": 3000,
+    "mixed_training": true,
+    "n_bootstrap": 500,
+    "n_folds": 5,
+    "n_jobs": "auto",
+    "n_null": 20,
+    "n_repeats": 3,
+    "null_level": "c0",
+    "plots": {
+      "dir": "visualizations/main50/combination_temporal50"
+    },
+    "seed": 2026,
+    "tasks": [
+      "Deepfakes",
+      "Face2Face",
+      "FaceSwap",
+      "NeuralTextures",
+      "any"
+    ],
+    "top_k": 15
+  },
+  "convergence_warnings": 0,
+  "git": {
+    "commit": "0372b5621f8f3e28529fd5809e80dc5241a3236e",
+    "dirty": true
+  },
+  "inputs_sha256": {
+    "temporal": "5bf9013d2ee40057dfc5808a4047fab55ccfb31f7440ba360ab9dd4efbd04b55",
+    "tstatic": "5bf9013d2ee40057dfc5808a4047fab55ccfb31f7440ba360ab9dd4efbd04b55"
+  },
+  "levels": [
+    "c0"
+  ],
+  "n_crops": 1712,
+  "n_features": {
+    "temporal": 42,
+    "tstatic": 11
+  },
+  "n_jobs": 17,
+  "n_split_pairs": 25,
+  "n_units": 75,
+  "seconds": 17.5,
+  "tasks": {
+    "Deepfakes": 800,
+    "Face2Face": 512,
+    "FaceSwap": 800,
+    "NeuralTextures": 512,
+    "any": 1712
+  },
+  "train_levels": [
+    "c0"
+  ]
+}

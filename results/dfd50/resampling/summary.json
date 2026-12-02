@@ -1,0 +1,13 @@
+{
+  "branch": "resampling",
+  "config_hash": "f715ccaac7868e5a",
+  "elapsed_s": 2896.5,
+  "n_feature_columns": 30,
+  "n_rows": 6272,
+  "n_shards": 10,
+  "rows_by_method": {
+    "DeepFakeDetection": 3136,
+    "original": 3136
+  },
+  "slurm_job_id": "111817"
+}

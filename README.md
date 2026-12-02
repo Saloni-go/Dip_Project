@@ -379,7 +379,50 @@ python scripts/temporal_flicker_figure.py --temporal-dir <outputs/main50/tempora
     --out reports/figures/main50/temporal_flicker.png   # one clip, real vs fakes, fixed selection rule
 ```
 
+## Cross-dataset validation (report Section II.19)
+
+Second dataset: Google/Jigsaw **DeepFakeDetection (DFD)**, distributed with FF++ (same access, same raw / c23 /
+c40 encodings) but with other people (28 actors), scenes, cameras (1080p, 24 fps) and generator. 50 pairs
+(25 actors x 2 scenes, one fake per original, fixed seed), c23 and c40, renamed to the FF++ scheme by
+`scripts/prepare_dfd.py` (`data/DFD/dfd_mapping.csv` keeps the DFD names; the two videos of an actor form a
+split pair, `configs/dfd_splits/`). Data and outputs in `~/dip_dfd` on ADA (/share1 file quota).
+
+DFD fakes are **not index-aligned**: shorter than the original, pair-specific start, and they skip frames. With
+`dataset.frame_map.enabled` (used only by `configs/dfd50.yaml`) every fake frame k is matched to the original frame
+j(k) with the highest PSNR (both videos decoded, grey 192 x 108), accepted with PSNR >= 30 dB, a margin >= 0.5 dB
+over matches more than 2 frames away and a locally smooth mapping; the manifest samples matched fake frames and
+reads the original at j(k) (`match_key` / `match_frame` carry k, so crop windows follow the mapping). Outputs:
+`metadata/frame_map.parquet`, `frame_map_summary.csv`. 98% of fake frames matched; 1 pair (fake of 29 frames)
+excluded -> 49 pairs.
+
+`scripts/cross_dataset.py` (job `scripts/slurm/cross_dataset.sbatch`) compares the studies: replication of the
+single-feature effects (FF++ method x level vs DFD, sign agreement, also-supported share, Spearman of d_av), and
+transfer of models fitted on all of one dataset and scored on the other (logistic regression, all features or per
+family, best single feature; frame / video / paired AUC with cluster-bootstrap CIs). Result: 98% of FF++ Deepfakes
+c23 differences have the same sign on DFD (92% also supported), but models transfer only weakly (AUC 0.51-0.58
+vs 0.62 within DFD); paired AUC 0.72-0.75 - the change is shared, the baseline is dataset-specific.
+
+```bash
+python scripts/prepare_dfd.py --out ~/dip_dfd/data/DFD --comps c23 c40     # login node, ~0.85 GB
+bash scripts/slurm/dfd_chain.sh                                            # validate -> ... -> cross_dataset
+SKIP_VALIDATE=1 bash scripts/slurm/dfd_chain.sh                            # resume after validation
+```
+(The validation job exits 1 when any pair is unusable - here the 29-frame fake - while still writing everything
+the next steps need; hence `SKIP_VALIDATE`.)
+
+## Data and results
+
+- `results/` (in this repo): the small result tables of the three Part II studies (`main50`, `compression50`,
+  `dfd50`; CSV / JSON, 37 MB) - every number in the report comes from these. See `results/README.md`.
+- Google Drive: the full outputs as tar archives (features, statistics, models, visualizations; 3.9 GB) with a
+  README and SHA-256 checksums, in Saloni Goyal's Drive under `DIP/Dip_Project outputs (2026-12-02)` (private;
+  ask for access). Uploaded from ADA with `rclone copy ~/drive_export "gdrive:DIP/Dip_Project outputs (2026-12-02)"`
+  (archives built per study with `tar --exclude="*/faces/*"`).
+- Not shared: the videos and the face crops (derived from FF++ / DFD, whose terms of use forbid redistribution).
+  Both are re-created exactly by the pipeline from the official download.
+
 ## Possible extensions (not done)
 
 1. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
-2. Cross-dataset validation (Celeb-DF, DFDC, DeeperForensics); temporal analysis with longer clips or I-frame-aligned clips.
+2. Further datasets (Celeb-DF, DFDC, DeeperForensics), DFD at raw quality, and the temporal analysis on DFD (needs a
+   frame map for consecutive frames); temporal analysis with longer clips or I-frame-aligned clips.

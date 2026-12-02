@@ -1,0 +1,5 @@
+source,category,rule,n,detected,rate,ci_low,ci_high
+native,DeepFakeDetection,detected_eps,3136,77,0.024553571428571428,0.019690825892048056,0.030579735527356024
+native,DeepFakeDetection,detected_ref,3136,0,0.0,0.0,0.0012235012110165047
+native,original,detected_eps,3136,59,0.01881377551020408,0.01461374829032145,0.02419126658686216
+native,original,detected_ref,3136,0,0.0,0.0,0.0012235012110165047
