@@ -101,7 +101,7 @@ Loss from applying a model at a level it was not trained on: within-level AUC mi
 
 Statistical versus predictive retention, relative to c0. Statistical (II.6): c0-supported differences that are retained at the level (stable or changed values, same sign, effect >= half) and the ratio of median |d_av| of supported features; predictive (this section): (AUC_level - 0.5) / (AUC_c0 - 0.5) of the family alone, and the same ratio for its LOFO drop and permutation importance (only where the c0 value is above a small floor). Agreement uses 0.5 for both:
 
-| Level | Method | Family | Retained / supported at c0 (II.6) | |d_av| ratio | Predictive retention (alone) | (LOFO) | (perm.) | Agreement |
+| Level | Method | Family | Retained / supported at c0 (II.6) | abs. d_av ratio | Predictive retention (alone) | (LOFO) | (perm.) | Agreement |
 |---|---|---|---|---|---|---|---|---|
 | c23 | Deepfakes | wavelet | 113 / 128 (88%) | 1.03 | 81% | - | 102% | both kept |
 |  |  | spatial | 61 / 71 (86%) | 0.95 | 71% | 104% | 81% | both kept |
