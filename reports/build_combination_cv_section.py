@@ -81,6 +81,8 @@ def build(rd: Path, figdir: Path | None) -> str:
              f"originals against all fakes. Video AUC = AUC of the mean crop score per video; paired AUC = share of "
              f"matched pairs in which the fake scores higher than its own original (needs the original, so an upper "
              f"bound on a reference-free detector).\n")
+    if (R / "figures/combination_cv/design.png").is_file():  # reports/make_cv_figures.py
+        L.append('![Evaluation protocol of the combination experiment: features of the four branches, folds grouped by official split pair, every fitted step (imputation, scaling, penalty, best single feature) inside the training folds, held-out scores at three units, model reliance, and a label-permutation null that reruns the whole procedure.](figures/combination_cv/design.png)' + "\n")
 
     rows = []
     for t in TASKS:
@@ -98,6 +100,8 @@ def build(rd: Path, figdir: Path | None) -> str:
     if figdir and (figdir / "auc_overview_video_auc.png").is_file():
         L.append("![Video-level held-out AUC per feature set and model (mean +- SD over seeds); the shaded region is below the "
                  "95th percentile of the label-permutation null.](figures/combination_cv/auc_overview_video_auc.png)\n")
+    if figdir and (figdir / "null_video_auc.png").is_file():
+        L.append('![Label-permutation null (video labels permuted within split pairs, full procedure rerun) against the observed video AUC of the four-family models, per task.](figures/combination_cv/null_video_auc.png)' + "\n")
 
     rows = []
     for t in TASKS:
@@ -106,6 +110,8 @@ def build(rd: Path, figdir: Path | None) -> str:
     L.append("Paired AUC (fake vs its own original):\n")
     L.append(table(["Task", "Best single, frames", "All four LR, frames", "All four LR, videos", "All four GBM, frames"], rows))
     L.append("")
+    if figdir and (figdir / "auc_kinds_lr.png").is_file():
+        L.append("![Four-family LR at three units of evaluation: one crop (frame), the mean of a video's crops (video), and against the fake's own original (paired frames / videos); bars = SD over seeds.](figures/combination_cv/auc_kinds_lr.png)" + "\n")
 
     # leave-one-family-out
     rows = []

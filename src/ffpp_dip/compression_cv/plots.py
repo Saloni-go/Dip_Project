@@ -76,8 +76,10 @@ def fig_transfer(summ_own: pd.DataFrame, out: Path, model="lr", metric="frame_au
                     ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=8, color="white" if v > 0.8 else INK,
                             fontweight="bold" if rows[i] == LEVELS[j] else "normal")
         ax.set_xticks(range(len(LEVELS)), [f"test {c}" for c in LEVELS], fontsize=7)
-        ax.set_yticks(range(len(rows)), [f"train {r}" for r in rows], fontsize=7)
+        # row labels only on the first panel: on every panel they ran into the cells of the panel to the left
+        ax.set_yticks(range(len(rows)), [f"train {r}" for r in rows] if ax is axes[0] else [], fontsize=7)
         ax.set_title(TITLE[task], fontsize=9)
+    fig.subplots_adjust(wspace=0.08)
     fig.suptitle(f"Cross-compression transfer, all four families, {'logistic regression' if model == 'lr' else 'gradient boosting'}"
                  f" ({metric.replace('_', ' ')}, held-out split pairs; bold = within level)", fontsize=10, x=0.02,
                  ha="left", y=1.06)

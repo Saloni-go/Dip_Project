@@ -6,6 +6,8 @@ Data and models. The existing main-study crop features are used unchanged (no ne
 
 Leak-free evaluation. A fake a_b carries the face of b, so folds are grouped by the official split pair {a, b} (25 groups), never by frame or by video; every split was audited for group, video, target and face-identity overlap (all zero). 5-fold grouped CV was repeated with 5 seeds (values below: mean +- SD over seeds). The best single feature is chosen inside each training fold - unlike the 0.71 of II.11, which was selected on all data. A label-permutation null (video labels permuted within split pairs, the full procedure rerun) shows chance level empirically. Per-method tasks compare a method's fakes with the originals of the same targets; 'any fake' uses all originals against all fakes. Video AUC = AUC of the mean crop score per video; paired AUC = share of matched pairs in which the fake scores higher than its own original (needs the original, so an upper bound on a reference-free detector).
 
+![Evaluation protocol of the combination experiment: features of the four branches, folds grouped by official split pair, every fitted step (imputation, scaling, penalty, best single feature) inside the training folds, held-out scores at three units, model reliance, and a label-permutation null that reruns the whole procedure.](figures/combination_cv/design.png)
+
 Held-out discrimination (own task):
 
 | Task | Best single, frame | Best single, video | Best family alone (LR, video) | All four LR, frame | All four LR, video | All four GBM, video | Null LR video: mean / 95% (p) |
@@ -18,6 +20,8 @@ Held-out discrimination (own task):
 
 ![Video-level held-out AUC per feature set and model (mean +- SD over seeds); the shaded region is below the 95th percentile of the label-permutation null.](figures/combination_cv/auc_overview_video_auc.png)
 
+![Label-permutation null (video labels permuted within split pairs, full procedure rerun) against the observed video AUC of the four-family models, per task.](figures/combination_cv/null_video_auc.png)
+
 Paired AUC (fake vs its own original):
 
 | Task | Best single, frames | All four LR, frames | All four LR, videos | All four GBM, frames |
@@ -27,6 +31,8 @@ Paired AUC (fake vs its own original):
 | FaceSwap | 0.70 +- 0.02 | 0.96 +- 0.01 | 0.98 +- 0.02 | 0.87 +- 0.01 |
 | NeuralTextures | 0.80 +- 0.05 | 1.00 +- 0.00 | 1.00 +- 0.00 | 1.00 +- 0.00 |
 | Any fake (all four) | 0.73 +- 0.00 | 0.94 +- 0.01 | 0.95 +- 0.01 | 0.87 +- 0.01 |
+
+![Four-family LR at three units of evaluation: one crop (frame), the mean of a video's crops (video), and against the fake's own original (paired frames / videos); bars = SD over seeds.](figures/combination_cv/auc_kinds_lr.png)
 
 Leave-one-family-out: video AUC lost when a family is removed from the four-family model (LR / GBM; > 0 = the family adds information the others do not carry):
 
@@ -111,3 +117,18 @@ Summary of the numbers:
 - FaceSwap: best single feature 0.66, four families LR 0.77 / GBM 0.80 (video AUC); null 95th percentile 0.61.
 - NeuralTextures: best single feature 0.65, four families LR 0.90 / GBM 0.97 (video AUC); null 95th percentile 0.58.
 - Any fake (all four): best single feature 0.61, four families LR 0.76 / GBM 0.77 (video AUC); null 95th percentile 0.57.
+
+<!-- DISCUSSION: written after inspecting the run (see reports/part2_combination_cv_discussion.md) -->
+
+**What the combination experiment shows.**
+
+- Individually weak features become informative together. The best single feature, chosen inside the training folds, reaches a video AUC of 0.58-0.70. The four-family model reaches 0.76-0.90 (LR) and 0.72-0.97 (GBM). The 95th percentile of the label-permutation null is 0.57-0.61, and every task is above all permutations. This answers the question left open in II.11. The in-fold choice also shows how optimistic a feature chosen on all data is: training-fold AUC was 0.61-0.72, held-out AUC 0.58-0.68, and both are below the 0.71 of II.11.
+- One family carries most of the information that no other family replaces: the chrominance high-pass residuals (colour). They have the largest leave-one-family-out drop for Face2Face, FaceSwap, NeuralTextures and any fake (+0.055 to +0.074, LR) and, for the three methods, the largest permutation importance (+0.109 to +0.166). Deepfakes is the exception, where the finest-scale Laplacian response (spatial) dominates: drop +0.070, importance +0.101.
+- Wavelet features have many supported differences (55-177 per method) but are redundant given the other families: their leave-one-family-out drop is -0.020 to +0.020. Both the Haar detail bands and the finest Laplacian level respond to the same fine-scale detail.
+- Resampling features account for 1-3% of the absolute LR coefficients and add almost nothing, even for NeuralTextures. That is the one method the detector flags, but its signal is already covered by the other families.
+- The models do not simply reweight the strongest single features. Coefficient size and single-feature effect size rank-correlate only weakly (rho 0.11-0.21), yet 60-100% of the 20 largest coefficients belong to supported features. The largest coefficients often come in pairs with opposite signs on the same filter response (for Deepfakes: lower quartile +0.97 and interquartile range -0.96 of the finest Laplacian response). So the models read a change in the shape of the distribution, not a single shift.
+- Gradient boosting is better than LR for Face2Face, FaceSwap and NeuralTextures (video AUC 0.82 / 0.80 / 0.97 against 0.78 / 0.77 / 0.90), which points to interactions between features. It is worse for Deepfakes (0.72 against 0.79). With 25 groups and fixed settings, this difference should not be over-read.
+- Given the fake's own original, the model ranks the fake higher in 94-100% of pairs. Against unrelated real videos, the video AUC is 0.76-0.90. The gap is the natural variation between videos. This is the multivariate form of the single-feature finding of II.11: the traces are consistent within a pair, small compared with how much videos differ.
+- The traces are method-specific. Cross-method transfer gives 0.46-0.72, and FaceSwap and NeuralTextures models are at or below chance on each other's fakes (0.46, 0.48). A model trained on all four methods together comes within 0.01-0.07 of each method's own model (0.71-0.83). Different traces can coexist in one linear model, which agrees with the absence of a common single-frame artifact in II.5.
+
+Caveats: 25 split pairs give intervals of about +-0.05 on these AUCs, and the permutation p-value cannot fall below 1/(permutations + 1). The models measure joint information in this subset, not the performance of a deployable detector.
