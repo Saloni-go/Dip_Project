@@ -18,7 +18,7 @@ from scipy.stats import rankdata
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LogisticRegressionCV
+from sklearn.linear_model import LogisticRegression, LogisticRegressionCV
 from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -68,16 +68,22 @@ class BestSingle:
 def fit_model(name: str, X, y, groups, cc: dict, seed: int):
     """Fit one model on a training part; returns (model, info)."""
     if name == "logreg":
-        k = min(int(cc["inner_folds"]), len(set(groups)))
-        inner = list(GroupKFold(n_splits=k).split(X, y, groups))
-        clf = LogisticRegressionCV(Cs=list(cc["Cs"]), cv=inner, scoring="roc_auc", penalty="l2", solver="lbfgs",
-                                   max_iter=int(cc["max_iter"]), class_weight="balanced", n_jobs=1)
+        candidates = list(cc["Cs"])
+        settings = {"solver": "lbfgs", "max_iter": int(cc["max_iter"]), "class_weight": "balanced"}
+        if len(candidates) == 1:
+            clf = LogisticRegression(C=candidates[0], **settings)
+        else:
+            k = min(int(cc["inner_folds"]), len(set(groups)))
+            inner = list(GroupKFold(n_splits=k).split(X, y, groups))
+            clf = LogisticRegressionCV(Cs=candidates, cv=inner, scoring="roc_auc", penalty="l2", n_jobs=1,
+                                       **settings)
         m = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(), clf)
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always", ConvergenceWarning)
             m.fit(X, y)
         conv = sum(issubclass(x.category, ConvergenceWarning) for x in w)
-        return m, {"C": float(clf.C_[0]), "convergence_warnings": int(conv)}
+        chosen = candidates[0] if len(candidates) == 1 else clf.C_[0]
+        return m, {"C": float(chosen), "convergence_warnings": int(conv)}
     if name == "hgb":
         m = HistGradientBoostingClassifier(**cc["hgb"], class_weight="balanced", early_stopping=False,
                                            random_state=seed)

@@ -1,0 +1,2 @@
+videos,split_pairs,static_auc,brightness_auc,auc_change,change_ci_low,change_ci_high
+40,10,0.7725,0.825,0.05249999999999999,-0.09250000000000003,0.1725

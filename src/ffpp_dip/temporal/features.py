@@ -77,7 +77,8 @@ def _ratio(a: float, b: float) -> float:
     return float(a / b) if b > 1e-9 else float("nan")
 
 
-def clip_features(crops_rgb: list[np.ndarray], inner_frac: float = 0.5, band=(0.6, 0.9)) -> dict:
+def clip_features(crops_rgb: list[np.ndarray], inner_frac: float = 0.5, band=(0.6, 0.9), *,
+                  static_only: bool = False) -> dict:
     """Features of one clip (list of >= 3 consecutive 224 x 224 RGB crops with the same window)."""
     if len(crops_rgb) < 3:
         raise ValueError("a clip needs at least 3 frames")
@@ -85,10 +86,11 @@ def clip_features(crops_rgb: list[np.ndarray], inner_frac: float = 0.5, band=(0.
     inner, band_m = region_masks(size, inner_frac, band)
     ycc = [ycrcb(c) for c in crops_rgb]
     stats = [frame_stats(x, inner, band_m) for x in ycc]
-    out: dict = {}
-    for s in FRAME_STATS:
-        v = np.array([st[s] for st in stats], float)
-        out[f"ts_{s}"] = float(v.mean())
+    values = {s: np.array([st[s] for st in stats], float) for s in FRAME_STATS}
+    out = {f"ts_{s}": float(v.mean()) for s, v in values.items()}
+    if static_only:
+        return out
+    for s, v in values.items():
         out[f"tp_{s}_sd"] = float(v.std(ddof=1))
         out[f"tp_{s}_dabs"] = float(np.abs(np.diff(v)).mean())
     stack = np.stack(ycc)                                   # T x H x W x 3

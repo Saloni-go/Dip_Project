@@ -1,0 +1,12 @@
+# First ten official FF++ test pairs outside the 50-target study.
+base: configs/temporal_quick.yaml
+dataset:
+  compressions: [c23, c40]
+  id_subset: ["953", "974", "012", "026", "078", "955", "623", "630", "919", "015",
+              "367", "371", "847", "906", "529", "633", "418", "507", "227", "169"]
+metadata: {workers: 4}
+temporal:
+  box_source: original
+  box_reference: c23
+  workers: 5
+outputs: {dir: outputs/flicker_holdout}
