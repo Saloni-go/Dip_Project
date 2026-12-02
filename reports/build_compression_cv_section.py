@@ -141,6 +141,8 @@ def build(r: Run, figdir: Path | None, g16: Run | None) -> str:
              f"level and task, video labels permuted within split pairs at the training level, full procedure rerun; "
              f"the null models also score the other levels, which gives a null for transfer).\n")
 
+    if (R / FIG_REL / "design.png").is_file():  # reports/make_cv_figures.py
+        L.append('![Cross-compression design. Left: the test split pairs of a fold are held out at every level at once, so no copy of a test identity is seen in training. Right: each fit (training level c0, c23, c40 or all three pooled) scores the held-out pairs at every level; diagonal = within level, off-diagonal = transfer.](figures/compression50/compression_cv/design.png)' + "\n")
     # ---- 1. within level
     rows = []
     for t in TASKS:
@@ -175,6 +177,8 @@ def build(r: Run, figdir: Path | None, g16: Run | None) -> str:
         L.append(f"![Within-level held-out frame AUC against compression level: each family alone (thin), best single "
                  f"feature (dashed), all four families (LR blue, GBM black); bars = SD over seeds; shaded = below the 95th "
                  f"percentile of the permutation null.]({FIG_REL}/auc_by_level_frame_auc.png)\n")
+    if has("auc_by_level_video_auc.png"):
+        L.append('![The same at video level (mean crop score per video).](figures/compression50/compression_cv/auc_by_level_video_auc.png)' + "\n")
 
     # ---- 2. transfer
     pairs = [("c0", "c23"), ("c0", "c40"), ("c23", "c0"), ("c40", "c0"), ("c23", "c40"), ("c40", "c23")]
@@ -215,6 +219,8 @@ def build(r: Run, figdir: Path | None, g16: Run | None) -> str:
                  "the test level (LR, frame AUC, 95% cluster-bootstrap interval; > 0 = the level's own model is better):\n")
         L.append(table(["Task", "c0 model at c40", "c0 model at c23", "c40 model at c0", "mixed at c0", "mixed at c40"], rows))
         L.append("")
+    if (R / FIG_REL / "key_contrasts.png").is_file():  # reports/make_cv_figures.py
+        L.append("![The two contrasts in one view: (a) the gain of combining all four families over the best single feature shrinks towards zero at c23 / c40 except for Deepfakes; (b) a model trained at c40 loses most when applied at c0, a c0 model loses little at c40, and the pooled (mixed) model matches the level's own model at c40 but not at c0. Bars = 95% cluster-bootstrap intervals.](figures/compression50/compression_cv/key_contrasts.png)" + "\n")
     if has("transfer_lr_frame_auc.png"):
         L.append(f"![Cross-compression transfer of the four-family LR: rows = training level (mixed = all levels), "
                  f"columns = test level (held-out split pairs); bold = within level.]({FIG_REL}/transfer_lr_frame_auc.png)\n")
