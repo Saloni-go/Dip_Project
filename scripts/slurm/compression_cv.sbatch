@@ -28,7 +28,11 @@ CONFIG="${CONFIG:-configs/compression_cv.yaml}"
 ROOT="${DIP_STORAGE:-$PWD}"
 FEATURES="${FEATURES:-$ROOT/outputs/compression50}"
 echo "[$(date '+%F %T')] job ${SLURM_JOB_ID:-local} on $(hostname), cpus=${SLURM_CPUS_PER_TASK:-?}, config=$CONFIG, features=$FEATURES"
-python -c "import sklearn, numpy, scipy; print('sklearn', sklearn.__version__, 'numpy', numpy.__version__, 'scipy', scipy.__version__)"
-python scripts/compression_cv.py "${STEP:-run}" --config "$CONFIG" --inputs-dir "$FEATURES" \
+PY="$VENV/bin/python"                          # explicit path: never a module / system python on the compute node
+echo "python: $PY -> $(readlink -f "$PY") ($("$PY" -V 2>&1))"
+"$PY" -c "import sys, sklearn, numpy, scipy; print(sys.prefix, 'sklearn', sklearn.__version__, 'numpy', numpy.__version__, 'scipy', scipy.__version__)" || {
+  echo "the venv's python cannot import the packages on $(hostname): its base interpreter differs from the login node's."
+  echo "recreate the venv with a python available on the compute nodes (see the setup line above)"; exit 1; }
+"$PY" scripts/compression_cv.py "${STEP:-run}" --config "$CONFIG" --inputs-dir "$FEATURES" \
   --n-jobs "${SLURM_CPUS_PER_TASK:-4}" ${EXTRA_ARGS:-}
 echo "[$(date '+%F %T')] done"
