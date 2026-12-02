@@ -82,3 +82,19 @@ def test_video_groups_across_levels_share_one_reference():
     across = video_groups(m, across_levels=True)
     assert len(per_level) == 2 and len(across) == 1 and len(across[0][1]) == 4
     assert across[0][1][0]["role"] == "original" and across[0][1][0]["compression"] == "c0"
+
+
+def test_aligned_clip_starts_need_consecutive_original_frames():
+    from ffpp_dip.temporal.extract import aligned_clip_starts
+    # fake frame k shows original frame k + 10, except that the fake skips one original frame after k = 49
+    fmap = {k: k + 10 if k < 50 else k + 11 for k in range(100)}
+    starts = aligned_clip_starts(fmap, n_clips=6, clip_length=8)
+    assert len(starts) >= 4
+    for s in starts:
+        js = [fmap[int(s) + i] for i in range(8)]
+        assert js == list(range(js[0], js[0] + 8))          # same moments, same time step as the original
+        assert not (s <= 49 < s + 7)                        # no clip across the skipped frame
+    assert (np.diff(starts) >= 8).all()                     # disjoint clips
+    gaps = {k: v for k, v in fmap.items() if k % 10 != 3}  # unmatched fake frames are never inside a clip
+    for s in aligned_clip_starts(gaps, 5, 8):
+        assert all(int(s) + i in gaps for i in range(8))

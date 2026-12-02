@@ -19,6 +19,7 @@ Every directory mirrors `outputs/<study>/` of the pipeline, so paths in the code
 | `compression50/*temporal_comp50` | temporal analysis at every level | `configs/temporal_compression50.yaml` | II.16 |
 | `dfd50/` | DeepFakeDetection (Google/Jigsaw), 49 pairs, c23 / c40 | `configs/dfd50.yaml` | II.19 |
 | `dfd50/cross_dataset/` | FF++ <-> DFD: replication of effects, model transfer | `scripts/cross_dataset.py` | II.19 |
+| `dfd50/*temporal*` | temporal analysis on DFD (c23 / c40) and its FF++ comparison | `configs/dfd_temporal.yaml` | II.19 |
 
 Main files per directory:
 
