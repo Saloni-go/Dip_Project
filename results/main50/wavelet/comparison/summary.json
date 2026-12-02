@@ -1,0 +1,29 @@
+{
+  "fdr_alpha": 0.05,
+  "levels": [
+    "frame",
+    "video"
+  ],
+  "n_features": 246,
+  "note": "descriptive real-vs-fake feature comparison; no classifier is trained",
+  "pairs_per_method": {
+    "Deepfakes": 1600,
+    "Face2Face": 1024,
+    "FaceSwap": 1600,
+    "NeuralTextures": 1024
+  },
+  "significant_per_method": {
+    "frame": {
+      "Deepfakes": 222,
+      "Face2Face": 210,
+      "FaceSwap": 193,
+      "NeuralTextures": 218
+    },
+    "video": {
+      "Deepfakes": 137,
+      "Face2Face": 179,
+      "FaceSwap": 62,
+      "NeuralTextures": 189
+    }
+  }
+}

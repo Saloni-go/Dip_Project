@@ -1,0 +1,36 @@
+# Temporal analysis on DFD (report Section II.19): does the frame-to-frame trace of Section II.16 (chroma-texture
+# flicker in the face) also appear in another dataset? Uncompressed (raw / c0) DFD, where II.16 found it on FF++.
+# 20 pairs by a fixed rule: the first 10 actors of the dfd50 selection (ids 000-019; ~1.4 GB per pair, so not all
+# 50). Fakes are matched to the original's frames by the frame map, and a clip is used only where its 8 fake
+# frames show 8 CONSECUTIVE original frames (temporal/extract.py, aligned_clip_starts). Same clip design,
+# features, statistics and combination as configs/temporal50.yaml (FF++ c0).
+# Data on /share1 (data/DFD_raw, 40 files); results in $HOME/dip_dfd:
+#   python scripts/prepare_dfd.py --out /share1/.../data/DFD_raw --comps raw --ids 000 ... 019   (login node)
+#   bash scripts/slurm/dfd_temporal_chain.sh
+base: configs/dfd50.yaml
+dataset:
+  root: data/DFD_raw
+  compressions: [c0]
+  id_subset: ["000", "001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019"]
+faces:
+  box_reference: c0                    # level of the frame map
+  visualization_dir: visualizations/dfd_raw/faces
+temporal:
+  n_clips: 8
+  clip_length: 8
+  targets: null
+  box_reference: null
+branch_dirs: {temporal: temporal, tstatic: temporal}
+evaluation:
+  run_name: dfd_raw
+  dir_name: evaluation_temporal
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/dfd_raw/evaluation_temporal}
+combination:
+  dir_name: combination_temporal
+  families: [tstatic, temporal]
+  tasks: [DeepFakeDetection]
+  null_level: c0
+  plots: {dir: visualizations/dfd_raw/combination_temporal}
+outputs:
+  dir: outputs/dfd_raw

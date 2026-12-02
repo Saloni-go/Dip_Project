@@ -1,8 +1,11 @@
-# data & generated outputs live on /share1 (symlinks)
-data
+# Dataset files and generated outputs live locally or on /share1.
+/data
 outputs
 visualizations
 logs/
+/tmp/
+/.cache/
+/.venv/
 __pycache__/
 *.pyc
 .pytest_cache/

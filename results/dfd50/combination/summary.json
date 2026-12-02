@@ -1,0 +1,80 @@
+{
+  "config": {
+    "Cs": [
+      0.001,
+      0.01,
+      0.1,
+      1.0
+    ],
+    "dir_name": "combination",
+    "families": [
+      "wavelet",
+      "spatial",
+      "resampling",
+      "colour"
+    ],
+    "family_ablation": true,
+    "hgb": {
+      "l2_regularization": 1.0,
+      "learning_rate": 0.05,
+      "max_iter": 300,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 40
+    },
+    "hgb_feature_sets": [
+      "all"
+    ],
+    "inner_folds": 3,
+    "levels": null,
+    "max_iter": 3000,
+    "mixed_training": true,
+    "n_bootstrap": 500,
+    "n_folds": 5,
+    "n_jobs": "auto",
+    "n_null": 20,
+    "n_repeats": 3,
+    "null_level": "c23",
+    "plots": {
+      "dir": "visualizations/dfd50/combination"
+    },
+    "seed": 2026,
+    "tasks": [
+      "DeepFakeDetection"
+    ],
+    "top_k": 15
+  },
+  "convergence_warnings": 0,
+  "git": {
+    "commit": "e8ebf99710ddae1c6537e5fc847c9af363116510",
+    "dirty": true
+  },
+  "inputs_sha256": {
+    "colour": "38fc53d6442fff754f1df843479d19ca34479850a2c78b3bc332676365b907be",
+    "resampling": "788f4003f4b148626f1086d76fa9a021af166b01880e0b53d0bd214875b92a56",
+    "spatial": "6780192945639342f71c1ad4d06a12e6fff1db0211fe6cbe5a9ef74aca6a2cc5",
+    "wavelet": "4daafe02d4079b8bae1452d483801e11e8619fd3224c56a4eb241f39cf1f97fc"
+  },
+  "levels": [
+    "c23",
+    "c40"
+  ],
+  "n_crops": 6272,
+  "n_features": {
+    "colour": 381,
+    "resampling": 16,
+    "spatial": 479,
+    "wavelet": 243
+  },
+  "n_jobs": 22,
+  "n_split_pairs": 25,
+  "n_units": 45,
+  "seconds": 440.7,
+  "tasks": {
+    "DeepFakeDetection": 6272
+  },
+  "train_levels": [
+    "c23",
+    "c40",
+    "mixed"
+  ]
+}

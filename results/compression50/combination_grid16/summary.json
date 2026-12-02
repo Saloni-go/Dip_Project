@@ -1,0 +1,90 @@
+{
+  "config": {
+    "Cs": [
+      0.001,
+      0.01,
+      0.1,
+      1.0
+    ],
+    "dir_name": "combination_grid16",
+    "families": [
+      "wavelet",
+      "spatial",
+      "resampling",
+      "colour"
+    ],
+    "family_ablation": true,
+    "hgb": {
+      "l2_regularization": 1.0,
+      "learning_rate": 0.05,
+      "max_iter": 300,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 40
+    },
+    "hgb_feature_sets": [
+      "all"
+    ],
+    "inner_folds": 3,
+    "levels": null,
+    "max_iter": 3000,
+    "mixed_training": true,
+    "n_bootstrap": 500,
+    "n_folds": 5,
+    "n_jobs": "auto",
+    "n_null": 20,
+    "n_repeats": 3,
+    "null_level": "c0",
+    "plots": {
+      "dir": "visualizations/compression50/combination_grid16"
+    },
+    "seed": 2026,
+    "tasks": [
+      "Deepfakes",
+      "Face2Face",
+      "FaceSwap",
+      "NeuralTextures",
+      "any"
+    ],
+    "top_k": 15
+  },
+  "convergence_warnings": 0,
+  "git": {
+    "commit": "dcf7fd1a56fb853b591f5028816ce613cbd6360f",
+    "dirty": true
+  },
+  "inputs_sha256": {
+    "colour": "8798c4f70dd87486b8e45d0a49534df1be0274889fd645a8e37cf9ee4bf3fc7c",
+    "resampling": "8f58e00fbb8faaaf0ff6fa72e912b248c7703f8019806f4c49f41f93a740f635",
+    "spatial": "24aee721ffde618e236e77b0c5da3b805ccb06918e0cee2b020b849c22d808de",
+    "wavelet": "a8dc645e5296d76f64d500c08c990cba7bdd781e63ce94162a86273c404aca7b"
+  },
+  "levels": [
+    "c0",
+    "c23",
+    "c40"
+  ],
+  "n_crops": 20544,
+  "n_features": {
+    "colour": 381,
+    "resampling": 17,
+    "spatial": 479,
+    "wavelet": 243
+  },
+  "n_jobs": 17,
+  "n_split_pairs": 25,
+  "n_units": 300,
+  "seconds": 3103.1,
+  "tasks": {
+    "Deepfakes": 9600,
+    "Face2Face": 6144,
+    "FaceSwap": 9600,
+    "NeuralTextures": 6144,
+    "any": 20544
+  },
+  "train_levels": [
+    "c0",
+    "c23",
+    "c40",
+    "mixed"
+  ]
+}

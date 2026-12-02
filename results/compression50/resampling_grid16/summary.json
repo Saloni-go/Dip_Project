@@ -1,0 +1,16 @@
+{
+  "branch": "resampling",
+  "config_hash": "23ff897c9a6a559e",
+  "elapsed_s": 7562.6,
+  "n_feature_columns": 30,
+  "n_rows": 20544,
+  "n_shards": 10,
+  "rows_by_method": {
+    "Deepfakes": 4800,
+    "Face2Face": 3072,
+    "FaceSwap": 4800,
+    "NeuralTextures": 3072,
+    "original": 4800
+  },
+  "slurm_job_id": "111396"
+}

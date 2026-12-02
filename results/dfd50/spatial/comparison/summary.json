@@ -1,0 +1,21 @@
+{
+  "channels": [
+    "Y"
+  ],
+  "fdr_alpha": 0.05,
+  "levels": [
+    "frame",
+    "video"
+  ],
+  "n_features": 479,
+  "n_scales": 5,
+  "note": "descriptive real-vs-fake comparison of classical spatial features; MLPN itself is not reproduced",
+  "significant_per_method": {
+    "frame": {
+      "DeepFakeDetection": 401
+    },
+    "video": {
+      "DeepFakeDetection": 241
+    }
+  }
+}

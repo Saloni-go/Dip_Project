@@ -1,0 +1,41 @@
+# Cross-dataset study (report Section II.19): Google/Jigsaw DeepFakeDetection (DFD), a different set of actors,
+# scenes, cameras and generation pipeline, analysed with EXACTLY the same pipeline and feature definitions as the
+# FF++ compression study. 50 real/fake pairs (25 actors x 2 scenes, one fake per original; fixed seeded selection),
+# at c23 and c40 (DFD raw is ~0.7 GB per video). Videos renamed to the FF++ scheme by scripts/prepare_dfd.py
+# (mapping in data/DFD/dfd_mapping.csv); split pairs = the two videos of one actor (configs/dfd_splits).
+# DFD fakes are shorter than their originals and start at a pair-specific frame, so real/fake frames are matched
+# by a per-frame time map (dataset.frame_map) instead of equal indices.
+# Resampling uses the H.264 fix (k N/16 grid suppression, Section II.14) from the start.
+# Data and results live in $HOME/dip_dfd on ADA (the /share1 file quota is full):
+#   python scripts/prepare_dfd.py --out ~/dip_dfd/data/DFD --comps c23 c40          (login node)
+#   bash scripts/slurm/dfd_chain.sh
+base: configs/compression50.yaml
+dataset:
+  root: data/DFD
+  compressions: [c23, c40]
+  methods: [DeepFakeDetection]
+  splits_dir: configs/dfd_splits
+  alignment_check: {enabled: false}    # replaced by the frame map: DFD fakes are not index-aligned
+  frame_map: {enabled: true}           # fake frame k <-> original frame j(k) (dataset/alignment.py)
+  id_subset: ["000", "001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "028", "029", "030", "031", "032", "033", "034", "035", "036", "037", "038", "039", "040", "041", "042", "043", "044", "045", "046", "047", "048", "049"]
+faces:
+  box_reference: c23                   # crop windows detected on c23 originals, reused for c40
+  visualization_dir: visualizations/dfd50/faces
+resampling:
+  jpeg_block: 16
+  plots: {dir: visualizations/dfd50/resampling}
+wavelet: {plots: {dir: visualizations/dfd50/wavelet}}
+spatial: {plots: {dir: visualizations/dfd50/spatial}}
+colour: {plots: {dir: visualizations/dfd50/colour}}
+evaluation:
+  run_name: dfd
+  plots: {dir: visualizations/dfd50/evaluation}
+combination:
+  tasks: [DeepFakeDetection]           # = "any": DFD has one manipulation
+  null_level: c23
+  plots: {dir: visualizations/dfd50/combination}
+experiments:
+  reference_level: c23
+  plots: {dir: visualizations/dfd50/experiments}
+outputs:
+  dir: outputs/dfd50

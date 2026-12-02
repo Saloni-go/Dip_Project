@@ -1,0 +1,15 @@
+# Small FF++ smoke test: one official pair, with Deepfakes only.
+dataset:
+  root: data/FaceForensics_smoke
+  compressions: [c40]
+  methods: [Deepfakes]
+  expected_pairs: splits
+  splits_dir: configs/ffpp_splits
+  id_subset: ["585", "599"]
+metadata:
+  decode_check: first
+  workers: 2
+sampling:
+  n_frames: 4
+outputs:
+  dir: outputs/smoke

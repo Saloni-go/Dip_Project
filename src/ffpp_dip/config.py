@@ -25,6 +25,10 @@ DEFAULTS: dict[str, Any] = {
         "video_extensions": [".mp4"],
         "alignment_check": {"enabled": True, "n_frames": 8, "max_offset": 3, "tolerance_db": 0.5,
                             "min_fraction": 0.8, "downscale": 4},
+        # Per-frame time mapping fake -> original (dataset/alignment.py, frame_map_pair) for datasets whose fakes are
+        # not index-aligned (DFD). When enabled it replaces alignment_check; sampled original frames are j(k).
+        "frame_map": {"enabled": False, "downscale": 10, "min_psnr_db": 30.0, "min_margin_db": 0.5, "window": 15,
+                      "max_dev": 2},
     },
     "metadata": {"use_ffprobe": True, "decode_check": "first", "workers": "auto"},
     "sampling": {
@@ -172,6 +176,7 @@ DEFAULTS: dict[str, Any] = {
         "n_clips": 8, "clip_length": 8, "margin_frames": 0,
         "inner_frac": 0.5, "band": [0.6, 0.9],   # face core and ring around the face-box edge (crop fractions)
         "targets": None,                  # None = every target of the study's manifest; or a list of ids (pilot)
+        "box_source": "original",         # self detects independently in each video
         "box_reference": None,            # e.g. c0: one window per clip from the c0 original, reused at every level
         "workers": "auto",
     },
@@ -261,12 +266,13 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
 
 
 def validate_config(cfg: dict) -> None:
-    from .dataset.layout import METHODS, canonical_compression
+    from .dataset.layout import METHODS, OTHER_KNOWN_METHODS, canonical_compression
 
     ds = cfg["dataset"]
-    bad = [m for m in ds["methods"] if m not in METHODS]
+    allowed = list(METHODS) + list(OTHER_KNOWN_METHODS)   # DeepFakeDetection: cross-dataset study (configs/dfd*.yaml)
+    bad = [m for m in ds["methods"] if m not in allowed]
     if bad:
-        raise ValueError(f"unknown methods {bad}; allowed: {list(METHODS)}")
+        raise ValueError(f"unknown methods {bad}; allowed: {allowed}")
     for c in ds["compressions"]:
         canonical_compression(c)
     ep = ds["expected_pairs"]

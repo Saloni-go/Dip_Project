@@ -1,0 +1,7 @@
+check,status,detail
+ids_consistent,ok,
+frames_aligned,ok,same indices
+preprocessing_identical,ok,1 face config hashes
+crop_windows_shared,ok,"0 (category, target, frame) with different windows across levels; faces.box_reference=c0"
+resolution_equal,ok,0 targets with differing frame size
+feature_definitions,ok,wavelet: 1 hash(es); spatial: 1 hash(es); resampling: 1 hash(es); colour: 1 hash(es)

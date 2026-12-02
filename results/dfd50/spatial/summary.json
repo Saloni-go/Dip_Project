@@ -1,0 +1,13 @@
+{
+  "branch": "spatial",
+  "config_hash": "e3ef9041fc76ab33",
+  "elapsed_s": 209.2,
+  "n_feature_columns": 479,
+  "n_rows": 6272,
+  "n_shards": 10,
+  "rows_by_method": {
+    "DeepFakeDetection": 3136,
+    "original": 3136
+  },
+  "slurm_job_id": "111816"
+}

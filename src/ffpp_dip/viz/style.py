@@ -24,12 +24,14 @@ MUTED = "#898781"
 GRID = "#e1e0d9"
 AXIS = "#c3c2b7"
 
-CATEGORY_ORDER = ["original", "Deepfakes", "Face2Face", "FaceSwap", "NeuralTextures"]
+CATEGORY_ORDER = ["original", "Deepfakes", "Face2Face", "FaceSwap", "NeuralTextures", "DeepFakeDetection"]
 CATEGORY_COLORS = {"original": "#2a78d6", "Deepfakes": "#eb6834", "Face2Face": "#1baf7a",
-                   "FaceSwap": "#eda100", "NeuralTextures": "#e87ba4"}
+                   "FaceSwap": "#eda100", "NeuralTextures": "#e87ba4",
+                   "DeepFakeDetection": "#7d5bc4"}
 LABELS = {"original": "Real", "Deepfakes": "Deepfakes", "Face2Face": "Face2Face", "FaceSwap": "FaceSwap",
-          "NeuralTextures": "NeuralTextures"}
-SHORT = {"original": "Real", "Deepfakes": "DF", "Face2Face": "F2F", "FaceSwap": "FS", "NeuralTextures": "NT"}
+          "NeuralTextures": "NeuralTextures", "DeepFakeDetection": "DFD (Google)"}
+SHORT = {"original": "Real", "Deepfakes": "DF", "Face2Face": "F2F", "FaceSwap": "FS", "NeuralTextures": "NT",
+         "DeepFakeDetection": "DFD"}
 
 SEQUENTIAL = LinearSegmentedColormap.from_list(
     "seq_blue", ["#cde2fb", "#86b6ef", "#3987e5", "#256abf", "#184f95", "#0d366b"])

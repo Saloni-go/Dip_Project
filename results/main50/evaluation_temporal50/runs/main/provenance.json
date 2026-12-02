@@ -1,0 +1,32 @@
+{
+  "created": "2026-12-02T07:16:55+0530",
+  "git": {
+    "commit": "0372b5621f8f3e28529fd5809e80dc5241a3236e",
+    "dirty": true
+  },
+  "host": "gnode042",
+  "inputs": {
+    "temporal": {
+      "bytes": 778970,
+      "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/111590/outputs/main50/temporal50/features.parquet",
+      "sha256": "5bf9013d2ee40057dfc5808a4047fab55ccfb31f7440ba360ab9dd4efbd04b55"
+    },
+    "tstatic": {
+      "bytes": 778970,
+      "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/111590/outputs/main50/temporal50/features.parquet",
+      "sha256": "5bf9013d2ee40057dfc5808a4047fab55ccfb31f7440ba360ab9dd4efbd04b55"
+    }
+  },
+  "packages": {
+    "matplotlib": "3.9.2",
+    "numpy": "1.26.4",
+    "opencv-python-headless": "4.10.0",
+    "pandas": "2.2.2",
+    "pyarrow": "16.1.0",
+    "pywavelets": "1.6.0",
+    "scikit-image": "0.24.0",
+    "scipy": "1.13.1",
+    "statsmodels": "0.15.0"
+  },
+  "slurm_job_id": "111590"
+}

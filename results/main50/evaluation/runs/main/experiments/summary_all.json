@@ -1,0 +1,41 @@
+{
+  "log": "/home2/saloni.goyal/Dip_Project/logs/experiments_all_20261107-225622_job63990.log",
+  "results": {
+    "availability": {
+      "missing_rows": 0,
+      "videos": 250
+    },
+    "compression": {
+      "skipped": "only ['c0'] present - compression comparison needs >= 2 levels (nothing is downloaded automatically)"
+    },
+    "controls": {
+      "failed": [],
+      "limitations": 0
+    },
+    "cross_method": {
+      "patterns": {
+        "mixed_sign": 136,
+        "none": 215,
+        "shared": 418,
+        "specific": 365
+      }
+    },
+    "decoding": {
+      "frame_count_mismatch_videos": 0,
+      "max_abs_time_error_s": 3.3333333604446125e-07,
+      "n_probed": 6848,
+      "n_sampled": 6848,
+      "pict_type_share": {
+        "c0/I": 0.0045,
+        "c0/P": 0.9955
+      }
+    }
+  },
+  "steps": [
+    "availability",
+    "controls",
+    "cross_method",
+    "compression",
+    "decoding"
+  ]
+}
