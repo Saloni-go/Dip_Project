@@ -29,7 +29,7 @@ combination:
     min_samples_leaf: 40
     l2_regularization: 1.0
   importance_repeats: 3                      # grouped permutation importance repeats per fold
-  null:
+  "null":
     fset: all
     models: [lr, gbm]
     n_permutations: 50                       # LR: smallest attainable p = 1/51

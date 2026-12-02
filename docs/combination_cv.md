@@ -21,9 +21,9 @@ for the agreement check.
 
 **Run.**
 ```bash
-# once, on ADA (keeps numpy 1.26.4 / scipy 1.13.1):
-conda activate dip-ffpp && pip install --no-deps scikit-learn==1.5.2 joblib==1.4.2 threadpoolctl==3.5.0
-sbatch scripts/slurm/combination_cv.sbatch                 # stages outputs/main50 only (STAGE_DATA=0)
+# once, on ADA - plain venv, no conda (same pinned versions as environment.yml):
+python3 -m venv ~/venvs/combcv && ~/venvs/combcv/bin/pip install -r requirements-combination_cv.txt   # once; no conda needed
+mkdir -p logs && sbatch scripts/slurm/combination_cv.sbatch    # reads outputs/main50 (or FEATURES=/path/to/main50)
 # then, with the results synced back:
 python reports/build_combination_cv_section.py --run outputs/main50/combination_cv/runs/v1 --figures visualizations/main50/combination_cv/v1
 python reports/assemble_final.py                          # inserts II.17 after II.12
