@@ -1,0 +1,10 @@
+# Item 4 (optional): the same analysis with the H.264-grid-fixed resampling features (Section II.14,
+# resampling.jpeg_block = 16). Everything else as compression_cv.yaml; separate run directory.
+#   python scripts/compression_cv.py run --config configs/compression_cv_grid16.yaml
+base: configs/compression_cv.yaml
+compression_cv:
+  branch_dirs: {resampling: resampling_grid16}
+  run_name: v1_grid16
+  statistics:
+    effects: evaluation_grid16/runs/compression/effects.parquet
+    stability: evaluation_grid16/runs/compression/experiments/compression/stability_classes.csv

@@ -1,0 +1,45 @@
+# Compression analysis with the repeated-CV combination framework (report Section II.18; extends II.6 and II.13).
+# Same models, folds, null and importance as configs/combination_cv.yaml (II.17), applied to the compression
+# study (50 targets, identical crops at c0 / c23 / c40). Reads existing features only; writes a NEW directory.
+#   python scripts/compression_cv.py run --config configs/compression_cv.yaml     # or: sbatch scripts/slurm/compression_cv.sbatch
+compression_cv:
+  inputs_dir: outputs/compression50          # <inputs_dir>/<branch_dir>/features.parquet, all levels in one table
+  branch_dirs: {}                            # e.g. {resampling: resampling_grid16} (II.14 fix; see compression_cv_grid16.yaml)
+  out_dir: outputs/compression50/compression_cv
+  run_name: v1
+  plots_dir: visualizations/compression50/compression_cv
+  splits_dir: configs/ffpp_splits
+  levels: [c0, c23, c40]
+  train_levels: [c0, c23, c40, mixed]        # mixed = all three levels pooled for training
+  mixed_fsets: [single_best, all]            # feature sets fitted on the mixed training set (per-family fits only within level)
+  families: [wavelet, spatial, colour, resampling]
+  exclude_patterns:                          # = combination_cv.yaml
+    - '^rs_.*_(status|preproc|error)$'
+    - '^rs_.*_(N_v|N_h|n_patches|n_tests_[vh]|tv_iterations|jpeg_handling)$'
+    - '^rs_.*_d_star_'
+    - '^rs_control_'
+  methods: [Deepfakes, Face2Face, FaceSwap, NeuralTextures]
+  tasks: [Deepfakes, Face2Face, FaceSwap, NeuralTextures, any]
+
+  # ---- identical to combination_cv.yaml (II.17) so the c0 results are directly comparable
+  n_splits: 5
+  seeds: [0, 1, 2, 3, 4]
+  inner_splits: 3
+  lr: {c_grid: [0.001, 0.01, 0.1]}
+  gbm: {max_iter: 200, learning_rate: 0.05, max_leaf_nodes: 15, min_samples_leaf: 40, l2_regularization: 1.0}
+  importance_repeats: 3
+
+  bootstrap: {n_boot: 1000, seed: 2026}      # split-pair cluster bootstrap of seed-averaged scores (AUCs and contrasts)
+  "null":
+    fset: all
+    models: [lr]
+    train_levels: [c0, c23, c40]             # null models score every level: within-level and transfer null
+    n_permutations: 20                       # per training level and task; smallest attainable p = 1/21
+    gbm_permutations: 0
+  statistics:                                # Section II.6 outputs, paths relative to inputs_dir; optional
+    effects: evaluation/runs/compression/effects.parquet
+    stability: evaluation/runs/compression/experiments/compression/stability_classes.csv
+    reference_level: c0
+    keep_min: 0.5                            # = experiments.retained_min
+    metric: frame_auc
+  n_jobs: 16
