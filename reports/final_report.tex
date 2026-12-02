@@ -656,7 +656,7 @@ Spatial: Face2Face changes every pyramid level and map type (362 features; e.g. 
 
 \item
 
-Colour: chrominance residuals carry the largest colour effects - Cr residual kurtosis for Face2Face (d\_\allowbreak{}av = 0.72) and FaceSwap (0.59), hue residual for NeuralTextures (d\_\allowbreak{}av = -0.82, strong). NeuralTextures changes chrominance most (79 chroma, 57 luma features), FaceSwap mostly chrominance (41 vs 14).
+Colour: chrominance residuals carry the largest colour effects - Cr residual kurtosis for Face2Face (d\_\allowbreak{}av = 0.72) and FaceSwap (0.59), hue residual for NeuralTextures (d\_\allowbreak{}av = -0.82, strong). Caution: the hue residual follows the original method's linear high-pass filter, which ignores that hue is an angle that wraps around at red -- where skin tones lie -- so this value may partly reflect wrap-around artefacts; no conclusion in this report rests on it. NeuralTextures changes chrominance most (79 chroma, 57 luma features), FaceSwap mostly chrominance (41 vs 14).
 
 \item
 
@@ -1023,6 +1023,9 @@ d*/\allowbreak{}N at an odd multiple of 1/\allowbreak{}16 (chance 8\%) & 84\% & 
 d*/\allowbreak{}N median (IQR) & 0.51 (0.31-0.69) & 0.31 (0.31-0.69) & 0.31 (0.31-0.69) & 0.35 (0.31-0.69) & 0.36 (0.24-0.64) \\
 \end{longtable}
 }
+
+Counting note: the odd-grid shares in this table and those in the before/after table of Section II.14 (80\% for real and 5\% for NeuralTextures crops at c0, counting peaks within $\pm$1 px of an odd multiple of $N/16$) come from two separately computed tallies; they differ slightly but show the same pattern.
+
 
 \begin{itemize}
 
