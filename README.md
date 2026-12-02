@@ -521,3 +521,38 @@ python scripts/audit_pair_recovery.py --root data/FaceForensics --compression c2
   --out outputs/pair_recovery/c23.csv
 python reports/assemble_final.py
 ```
+
+## Dataset
+
+This project uses the **FaceForensics++ (FF++)** dataset for classical image-processing analysis of real and manipulated face videos.
+
+### Official dataset links
+
+- [FaceForensics++ official GitHub repository](https://github.com/ondyari/FaceForensics)
+- [Official dataset download instructions](https://github.com/ondyari/FaceForensics/blob/master/dataset/README.md)
+- [FF++ access request form](https://docs.google.com/forms/d/e/1FAIpQLSdRRR3L5zAv6tQ_CKxmK4W96tAab_pfBu2EKAgQbeDVhmXagg/viewform)
+- [FaceForensics terms of use](https://kaldir.vc.in.tum.de/faceforensics/webpage/FaceForensics_TOS.pdf)
+- [FaceForensics++ paper](https://arxiv.org/abs/1901.08971)
+- [Official benchmark page](http://kaldir.vc.in.tum.de/faceforensics_benchmark/)
+
+### Access and local setup
+
+FaceForensics++ requires approval through the official access form. After approval, the authors provide an official download script.
+
+Do **not** upload FF++ videos, extracted frames, masks, or models to this GitHub repository. The dataset remains local and is excluded through `.gitignore`.
+
+Expected local dataset layout:
+
+```text
+data/
+└── FaceForensics/
+    ├── original_sequences/
+    │   └── youtube/
+    │       ├── raw/
+    │       ├── c23/
+    │       └── c40/
+    └── manipulated_sequences/
+        ├── Deepfakes/
+        ├── Face2Face/
+        ├── FaceSwap/
+        └── NeuralTextures/
