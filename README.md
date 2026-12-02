@@ -8,10 +8,10 @@ FaceForensics++ (FF++). The main analysis does **not** train a deepfake classifi
 follow-up experiment (Section II.13) fits simple cross-validated models only to measure how much
 information the four feature families carry together.
 
-> **Status (2026-12-02): complete.** Final report: [reports/final_report.pdf](reports/final_report.pdf) (Part I pilot,
-> 10 ids; Part II main study, 50 ids, with compression study c0/c23/c40 and, since 2026-12-02, the
-> combination of the feature families within and across compression levels, Section II.13). Pilot report kept as
-> [reports/pilot_report.pdf](reports/pilot_report.pdf). Outputs: /share1/saloni.goyal/dip_ffpp/{outputs,visualizations}/.
+The [final report](reports/final_report.pdf) documents the 10-target pilot, 50-target main and compression
+studies, codec-grid correction, feature redundancy, grouped classification, temporal analysis, DFD transfer,
+and the pair-recovery follow-up. The [single-column ACM manuscript](reports/research_paper.pdf) includes
+the figures and full result tables. The [Overleaf bundle](reports/research_paper_overleaf.zip) uses `main.tex`.
 
 ## Where things live (IIIT ADA)
 
@@ -39,6 +39,8 @@ src/ffpp_dip/
   dataset/splits.py    official train/val/test pairs -> expected names
   dataset/inventory.py scan tree -> files / pairs / issues tables
   dataset/pairing.py   add metadata to pairs, re-check validity
+  dataset/alignment.py temporal alignment checks and DFD frame maps
+  dataset/recovery.py  validate crop and timing offsets for excluded FF++ pairs
   video/meta.py        ffprobe + OpenCV metadata, decodability, resumable cache
   video/reader.py      streaming frame access (grab/retrieve, no seeking)
   sampling/sampler.py  deterministic uniform frame indices
@@ -49,18 +51,22 @@ src/ffpp_dip/
   stats/ evaluation/   paired statistics, video-level inference, multiple testing, interpretation
   experiments/         cross-method, compression and decoding experiments
   combination/         families combined: cross-fitted models within / across compression levels
+  combination_cv/      independent repeated grouped CV, permutation nulls and model transfer
+  compression_cv/      within-level and mixed-level evaluation with the repeated-CV design
   temporal/            clips of consecutive frames, one face window per clip, frame-to-frame features
   utils/               atomic writes, logging, storage/quota monitoring
   viz/                 shared figure style
 scripts/
   prepare_dataset.py   CLI: inspect | metadata | manifest | all
   preprocess_faces.py, {wavelet,spatial,resampling,colour}_analysis.py, statistical_analysis.py,
-  experiments.py, combination_analysis.py, validate_resampling_vs_reference.py
+  experiments.py, combination_analysis.py, combination_cv.py, compression_cv.py,
+  cross_dataset.py, independent_findings.py, audit_pair_recovery.py, validate_resampling_vs_reference.py
   slurm/*.sbatch       one job per step; submit_chain.sh runs a whole study
-configs/               default.yaml (all options, commented), pilot / main50 / compression_study /
-                       compression50 studies, synthetic*.yaml, ffpp_splits/ (official)
+configs/               pilot, main50, compression, grid16, grouped CV, temporal, and DFD studies
+                       default.yaml (options), synthetic*.yaml, and official FF++ split lists
 docs/                  per-branch definitions, statistics methodology, experiments; examples/ tables
-reports/               final report (Markdown parts -> assemble_final.py -> PDF), pilot report
+reports/               Markdown report, single-column ACM manuscript, figures and Overleaf bundle
+results/               saved study tables and pair-recovery diagnostics
 tests/                 pytest suite (synthetic videos and tables, auto-cleaned)
 ```
 
@@ -295,7 +301,7 @@ mkdir -p logs && sbatch scripts/slurm/combination_cv.sbatch   # FEATURES=/path/t
 ## Running on ADA (always via SLURM, from the repo root)
 
 ```bash
-ssh ada
+ssh <iiit-username>@ada-gw2.iiit.ac.in
 cd ~/Dip_Project
 
 # tests (synthetic videos in node-local /tmp, deleted afterwards)
@@ -323,8 +329,11 @@ tail -f logs/ffpp-prep_<jobid>.out   # live log incl. tqdm progress ("probe vide
   to node-local scratch and syncs results back. `STAGE_DATA=0` skips the video data, `OUT_ONLY=<subdir>` syncs
   back one output subdirectory only, `STORE_OUT=<dir>` sends results somewhere other than `/share1`. If a sync
   fails, the scratch job directory is kept and its path printed.
-* Login: `ssh ada` asks for a password; with `ControlMaster`/`ControlPersist` in `~/.ssh/config`, one
-  `ssh -fN ada` keeps a shared connection open for later commands.
+* Use `ada-gw2.iiit.ac.in` or `ada-gw1.iiit.ac.in` in the local SSH alias. The previous
+  `ada.iiit.ac.in` login host has been retired.
+* Before submitting jobs, run `git fetch origin` and `git status --short --branch` inside `~/Dip_Project`.
+  A clean, behind-only checkout can use `git merge --ff-only origin/main`. For divergent history, use a
+  separate checkout of `origin/main` and keep the existing checkout and its output links available.
 
 ## Configuration
 
@@ -335,14 +344,16 @@ See `configs/default.yaml` (commented). Key options: `dataset.compressions`,
 
 ## Tests
 
-`tests/` (pytest, 126 tests; `sbatch scripts/slurm/run_tests.sbatch`) cover every stage. The data-preparation
+The current suite contains 143 tests. Run it locally with `python -m pytest -q` or on ADA with
+`sbatch scripts/slurm/run_tests.sbatch`. The data-preparation
 tests build a synthetic FF++ tree with: valid pairs, a missing original (orphan fake), missing fakes, a missing
 method directory, a duplicate target id, random-bytes / truncated / empty videos, a frame-count mismatch
 (40 vs 36), a resolution mismatch, unexpected files and names. Each synthetic frame encodes its own index, so
 the tests verify that every manifest row decodes to exactly the requested frame for both the original and the
 manipulated video. Further tests cover alignment, face crops, each analysis branch, the statistics,
-the experiments and the combination analysis (split-pair grouping, leak-free folds, an end-to-end run on a
-synthetic feature table with planted weak signals).
+the experiments, grouped combination and compression CV, pair recovery, temporal extraction, and DFD
+frame mapping and transfer. New recovery and cross-dataset tests cover crop and end-offset validation,
+same-compression feature replication, and fitting transfer models with source data only.
 
 ## Independent findings (report Section II.15)
 
@@ -350,8 +361,9 @@ synthetic feature table with planted weak signals).
 supported features' matched-frame differences (fake - own original) are correlated (Spearman) and summarised as
 clusters (average linkage on 1 - |rho|, cut at |rho| 0.5 / 0.7 / 0.8 / 0.9; representative = largest |d_av|)
 and as an effective number of independent tests (Galwey 2009). `--unit video` repeats it on per-video means.
-Result (c0, after the resampling fix): 1,742 supported features ~ 400 independent dimensions, 540-750 clusters
-at |rho| >= 0.8.
+At c0, the original 1,771 supported feature-method tests correspond to 765 clusters and 414 effective
+dimensions. After the grid correction, 1,742 correspond to 745 frame-level clusters or 538 video-level
+clusters at |rho| >= 0.8 and 401 effective dimensions at frame level.
 
 ```bash
 python scripts/independent_findings.py --effects <evaluation run>/effects.parquet \
@@ -429,6 +441,23 @@ The run writes `outputs/flicker_holdout/temporal/flicker_hypothesis.csv`. The
 [held-out results](results/flicker_holdout/temporal/flicker_hypothesis.csv) and
 [brightness-flicker figure](reports/figures/flicker_holdout/brightness_flicker_gap.png) are available in this repository.
 
+### Controlled I-frame codec pilot
+
+`scripts/iframe_codec_pilot.py` uses the first 96 frames of matching c0 originals and Deepfakes videos.
+It encodes each source in all-intra and inter-frame modes at the same nominal QP, verifies the sampled frame
+types and presentation timestamps, and measures how far two face features drift from c0. It needs FFmpeg
+with libx264 and the existing face-analysis environment.
+
+```bash
+python scripts/iframe_codec_pilot.py --pair 585 599 --pair 469 481 --pair 183 253 \
+  --pair 672 720 --pair 866 878 --pair 339 392
+```
+
+The command expects the c0 originals and Deepfakes files under `data/FaceForensics`. Pass
+`--original-root` and `--fake-root` if the c0 inputs are somewhere else. Results are in
+`outputs/iframe_codec_pilot/summary.csv`. The [six-pair result](results/iframe_codec_pilot/summary.csv)
+is included in the repository.
+
 ## Cross-dataset validation (report Section II.19)
 
 Second dataset: Google/Jigsaw **DeepFakeDetection (DFD)**, distributed with FF++ (same access, same raw / c23 /
@@ -479,8 +508,16 @@ the next steps need; hence `SKIP_VALIDATE`.)
 - Not shared: the videos and the face crops (derived from FF++ / DFD, whose terms of use forbid redistribution).
   Both are re-created exactly by the pipeline from the official download.
 
-## Possible extensions (not done)
+## Excluded-pair recovery (report Section II.22)
 
-1. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
-2. Further datasets (Celeb-DF, DFDC, DeeperForensics); DFD at raw quality (prepared: `configs/dfd_temporal_raw.yaml`),
-   which would test the chroma flicker of II.16; temporal analysis with longer clips or I-frame-aligned clips.
+The same 18 targets account for all 36 Face2Face and NeuralTextures exclusions. The audit validates a
+common-width crop and constant time offset using held-out frames. It recovers unique mappings for 34 pairs
+at c23 and 30 at c40. A 48-frame c0 pilot validates all four pairs from two targets. Main-study effects and
+models continue to use the original 164 pairs. The [recovery tables](results/pair_recovery/) record crop
+coordinates, valid frame ranges, held-out diagnostics, and ambiguous mappings.
+
+```bash
+python scripts/audit_pair_recovery.py --root data/FaceForensics --compression c23 \
+  --out outputs/pair_recovery/c23.csv
+python reports/assemble_final.py
+```
