@@ -296,7 +296,7 @@ With the $N/8$ rule, 32.6\% of original c40 crops meet the resampling criterion.
 \label{fig:grid}
 \end{figure}
 
-Before grid suppression, 84\% of flagged genuine c0 crops have their strongest peak at an odd multiple of $N/16$. The corresponding share for NeuralTextures is 8\%. Figure~\ref{fig:grid-positions} shows the change in peak locations after correction, and Table~\ref{tab:grid-rates} reports rates for every category and level.
+Before grid suppression, 84\% of flagged genuine c0 crops have their strongest peak at an odd multiple of $N/16$. The corresponding share for NeuralTextures is 8\%. These shares and those in Table~\ref{tab:grid-rates} (80\% and 5\%, counting peaks within $\pm$1 px of an odd multiple of $N/16$) come from two separately computed tallies; they differ slightly but show the same pattern. Figure~\ref{fig:grid-positions} shows the change in peak locations after correction, and Table~\ref{tab:grid-rates} reports rates for every category and level.
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{main50/grid16_d_ratio.png}
@@ -465,7 +465,7 @@ The effect scatter in Figure~\ref{fig:dfd-effects} and the clip-transfer interva
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{dfd50/replication_scatter.png}
-\caption{Paired c23 feature effects on FF++ and DFD. Each point is one feature. The plot shows FF++ Deepfakes and NeuralTextures, the two methods with the largest same-direction replication on DFD.}
+\caption{Paired feature effects on FF++ and DFD at c23 (left) and c40 (right). Each point is one feature. The plot shows the two FF++ face-swap methods, Deepfakes and FaceSwap; the dotted line marks equal effects.}
 \Description{Scatter plots contrast same-direction and opposite-direction shifts across datasets.}
 \label{fig:dfd-effects}
 \end{figure}
