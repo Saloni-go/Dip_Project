@@ -153,6 +153,7 @@ DEFAULTS: dict[str, Any] = {
         "interpretation": {"alpha": 0.05, "magnitude_thresholds": [0.2, 0.5, 0.8], "min_videos": 5,
                            "ovl_high": 0.8, "attenuation_flag": 0.5, "shortlist_k": 12, "redundancy_rho": 0.9},
         "plots": {"dir": "visualizations/evaluation", "n_feature_plots": 6},
+        "dir_name": "evaluation",         # <outputs.dir>/<dir_name>/ (integrated tables + runs)
     },
     "experiments": {
         "reference_level": "c0",
@@ -186,8 +187,12 @@ DEFAULTS: dict[str, Any] = {
         "seed": 2026,
         "n_jobs": "auto",                 # auto = $SLURM_CPUS_PER_TASK (1 on the login node)
         "plots": {"dir": "visualizations/combination"},
+        "dir_name": "combination",        # <outputs.dir>/<dir_name>/
     },
     "outputs": {"dir": "outputs/prep"},
+    # Optional per-branch output directory names under outputs.dir (e.g. {resampling: resampling_grid16}
+    # for a re-run with other settings next to the original results); every reader and writer uses them.
+    "branch_dirs": {},
     "logging": {"dir": "logs", "level": "INFO"},
 }
 
@@ -224,11 +229,23 @@ def resolve_path(path: str | Path | None, base: Path = REPO_ROOT) -> Path | None
     return base / p
 
 
+def _read_yaml(path: str | Path, depth: int = 0) -> dict:
+    """YAML with optional inheritance: a top-level `base: <path>` (relative to the repo root) is loaded
+    first and this file's values are merged over it."""
+    with open(path) as fh:
+        data = yaml.safe_load(fh) or {}
+    base = data.pop("base", None)
+    if base is not None:
+        if depth > 5:
+            raise ValueError(f"config inheritance too deep at {path}")
+        data = _merge(_read_yaml(resolve_path(base), depth + 1), data)
+    return data
+
+
 def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict:
     cfg = DEFAULTS
     if path is not None:
-        with open(path) as fh:
-            cfg = _merge(cfg, yaml.safe_load(fh) or {})
+        cfg = _merge(cfg, _read_yaml(path))
     cfg = _merge(cfg, overrides)
     validate_config(cfg)
     return cfg

@@ -16,7 +16,7 @@ FRONT = """# Classical Digital Image Processing for Analysing Facial Deepfake Ar
 Final report - Part I: pilot study (10 FaceForensics++ target videos); Part II: main study (50 target videos) with compression study (c0 / c23 / c40)
 CS7.404 Digital Image Processing
 Saloni Goyal (2023115001), Nilanjana De (2023115002), Shravani K (2023115009)
-8 November 2026, updated 2 December 2026 (Section II.13) - code: github.com/Saloni-go/Dip_Project
+8 November 2026, updated 2 December 2026 (Sections II.13-II.14) - code: github.com/Saloni-go/Dip_Project
 """
 
 

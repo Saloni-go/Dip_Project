@@ -32,6 +32,7 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 
+from ..analysis.runner import branch_dir
 from ..config import REPO_ROOT, resolve_path
 from ..utils.io import atomic_write_df, atomic_write_json, git_state
 from .data import assign_folds, load_wide, task_masks
@@ -43,7 +44,7 @@ KEYS = ["train_level", "task", "feature_set", "model", "test_level"]
 
 
 def comb_dir(cfg: dict) -> Path:
-    return resolve_path(cfg["outputs"]["dir"]) / "combination"
+    return resolve_path(cfg["outputs"]["dir"]) / cfg["combination"].get("dir_name", "combination")
 
 
 def n_jobs(cc: dict) -> int:
@@ -340,7 +341,7 @@ def run(cfg: dict) -> dict:
                  "auc_paired_avgscore", "n_videos"]].rename(columns={"test_level": "level"})
     atomic_write_df(head.sort_values(["task", "level", "auc_frame_avgscore"]), out / "headline.csv")
 
-    branch_files = {f: resolve_path(cfg["outputs"]["dir"]) / f / "features.parquet" for f in families}
+    branch_files = {f: branch_dir(cfg, f) / "features.parquet" for f in families}
     summary = {"n_crops": len(df), "n_features": {f: len(c) for f, c in fam_cols.items()},
                "n_split_pairs": int(len(set(groups))), "levels": levels, "train_levels": train_levels,
                "tasks": {t: int(m.sum()) for t, m in masks.items()}, "n_units": len(units), "n_jobs": jobs,
