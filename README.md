@@ -203,6 +203,21 @@ CONFIG=configs/pilot.yaml sbatch scripts/slurm/resampling_analysis.sbatch
 python scripts/resampling_analysis.py detect --image img.png --config configs/pilot.yaml   # one image
 ```
 
+**Fix for H.264 video (2026-12-02, report Section II.14).** The paper's JPEG rule suppresses the 8x8 grid
+distances k N/8; FF++ videos also carry the 16x16 H.264 macroblock grid, whose odd multiples of N/16 caused
+most detections on real, Deepfakes, Face2Face and FaceSwap crops (Section II.10). The fix (`jpeg_block: 16`)
+is run as a separate setting next to the original results, which stay unchanged:
+
+```bash
+STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/main50_grid16.yaml        sbatch scripts/slurm/grid16_fix.sbatch
+STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/compression50_grid16.yaml sbatch scripts/slurm/grid16_fix.sbatch
+python scripts/grid16_comparison.py --study main50 --new-root ~/dip_ffpp_results/outputs/main50 --out <dir>
+```
+
+Configs can inherit (`base: configs/main50.yaml`); `branch_dirs`, `evaluation.dir_name` and
+`combination.dir_name` redirect outputs. The fix's results live in `~/dip_ffpp_results` on ADA (home2),
+because `/share1` is near its 3000-file quota.
+
 ## Analysis branch 4 - colour (luminance / chrominance, high-pass residuals)
 
 Talib et al. (2025) colour extraction with OpenCV (YCbCr, LAB, HSV; chroma {Cb, Cr, a, b, H, S},
@@ -306,7 +321,7 @@ See `configs/default.yaml` (commented). Key options: `dataset.compressions`,
 
 ## Tests
 
-`tests/` (pytest, 113 tests; `sbatch scripts/slurm/run_tests.sbatch`) cover every stage. The data-preparation
+`tests/` (pytest, 116 tests; `sbatch scripts/slurm/run_tests.sbatch`) cover every stage. The data-preparation
 tests build a synthetic FF++ tree with: valid pairs, a missing original (orphan fake), missing fakes, a missing
 method directory, a duplicate target id, random-bytes / truncated / empty videos, a frame-count mismatch
 (40 vs 36), a resolution mismatch, unexpected files and names. Each synthetic frame encodes its own index, so
@@ -317,7 +332,6 @@ synthetic feature table with planted weak signals).
 
 ## Possible extensions (not done)
 
-1. Resampling: suppress all multiples of N/16 (H.264 macroblock grid, Section II.10) and re-run that branch.
-2. Report the number of independent findings (cluster correlated features) next to the feature counts.
-3. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
-4. Temporal analysis on consecutive-frame clips; cross-dataset validation (Celeb-DF, DFDC, DeeperForensics).
+1. Report the number of independent findings (cluster correlated features) next to the feature counts.
+2. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
+3. Temporal analysis on consecutive-frame clips; cross-dataset validation (Celeb-DF, DFDC, DeeperForensics).

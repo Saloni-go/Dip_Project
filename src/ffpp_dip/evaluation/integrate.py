@@ -48,11 +48,12 @@ def outputs_root(cfg: dict) -> Path:
 
 
 def eval_dir(cfg: dict) -> Path:
-    return outputs_root(cfg) / "evaluation"
+    return outputs_root(cfg) / cfg["evaluation"].get("dir_name", "evaluation")
 
 
 def load_branch(cfg: dict, family: str) -> pd.DataFrame | None:
-    p = outputs_root(cfg) / family / "features.parquet"
+    from ..analysis.runner import branch_dir
+    p = branch_dir(cfg, family) / "features.parquet"
     if not p.is_file():
         log.warning("integrate: %s missing - family %s skipped", p, family)
         return None
