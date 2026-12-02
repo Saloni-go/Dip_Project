@@ -1,0 +1,18 @@
+# Temporal analysis, pilot: 10 target videos of the main study (c0), 8 clips x 8 consecutive frames per video.
+# Same usable pairs as main50; results next to the main study's (temporal_pilot/, evaluation_temporal_pilot/,
+# combination_temporal_pilot/), the original results stay unchanged.
+#   STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/temporal_pilot.yaml sbatch scripts/slurm/temporal.sbatch
+base: configs/main50.yaml
+temporal:
+  n_clips: 8
+  clip_length: 8
+  targets: ["585", "599", "469", "481", "183", "253", "672", "720", "866", "878"]
+branch_dirs: {temporal: temporal_pilot, tstatic: temporal_pilot}
+evaluation:
+  dir_name: evaluation_temporal_pilot
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/main50/evaluation_temporal_pilot}
+combination:
+  dir_name: combination_temporal_pilot
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/main50/combination_temporal_pilot}

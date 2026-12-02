@@ -199,3 +199,45 @@ Features within a family are strongly correlated (the same sub-band or residual 
 - Under compression (compression study, same procedure): 1,742 / 1,550 / 1,229 supported features at c0 / c23 / c40 correspond to 745 / 687 / 492 clusters and M_eff 401 / 392 / 302, so the relative loss with compression is similar in independent findings and in raw counts. Before the fix of Section II.14 the c0 numbers were 1,771 supported, 765 clusters, M_eff 414.
 
 None of this changes which differences are supported - multiple testing was already controlled, including under arbitrary dependence (Benjamini-Yekutieli) - but it gives the right scale for statements such as "1,742 differences": a few hundred independent findings, most of them small.
+
+### II.16 Temporal analysis: consecutive frames
+
+All previous sections analyse single frames 15-25 frames apart, so they cannot see how a face changes from one frame to the next. Because all four methods generate or edit the face frame by frame, frame-to-frame inconsistency is a natural candidate trace. Design (code src/ffpp_dip/temporal/, configs/temporal50.yaml and configs/temporal_compression50.yaml):
+
+- Clips: 8 clips of 8 consecutive frames per video, centred in 8 equal segments of the common frame range, at identical frame indices in the original and in all its usable fakes (the same pairs as Part II).
+- One crop window per clip: the face is detected once (MTCNN on the clip's middle frame of the original; first or last frame as fallback; 1.3x square, shifted inside the frame) and the same window is applied to all 8 frames of the original and of every fake - so there is no box jitter, and real and fake clips are pixel-aligned. For c23 / c40 the window comes from the c0 original, as in the compression study.
+- Features on the 224 x 224 crops in YCrCb, in the face core (central half of the crop) and, as a control, in a ring around the face-box edge (outer 60-90% of the crop, mostly background and blending boundary): frame differences |I(t) - I(t-1)|; the second difference (flicker is not smooth in time, motion mostly is); the change of the high-pass residual (Talib kernel) - flicker of the fine texture; the residual after Farneback optical-flow motion compensation, |I(t) - warp(I(t-1))| - change not explained by motion; flow magnitude and smoothness; and the standard deviation and mean lag-1 change along the clip of 11 per-frame statistics (mean Y / Cr / Cb, high-pass energy, gradient, Laplacian, Haar HH). 42 temporal features (family temporal); the clip means of the same 11 per-frame statistics (family tstatic) serve as a static reference on exactly the same frames.
+- Statistics and models as before: video-level sign-flip tests with BH / BY correction, and the cross-fitted combination analysis of Section II.13 with folds of whole split pairs. Unit = clip (8 per video). A pilot on 10 targets (5 split pairs) found the effects first; the full study repeats it on all 50 targets at c0, c23 and c40 (400 clips per level, all with a detected face).
+
+| Supported temporal features (of 42), c0 / c23 / c40 | Deepfakes (50 pairs) | Face2Face (32) | FaceSwap (50) | NeuralTextures (32) |
+|---|---|---|---|---|
+| Supported (BH + CI) | 39 / 36 / 21 | 29 / 27 / 22 | 34 / 29 / 4 | 37 / 34 / 24 |
+| Robust to arbitrary dependence (BY q < 0.05) | 39 / 34 / 16 | 22 / 15 / 16 | 33 / 28 / 3 | 31 / 28 / 21 |
+
+| Effect size d_av (fake - real, video level), c0 / c23 / c40 | Deepfakes | Face2Face | FaceSwap | NeuralTextures |
+|---|---|---|---|---|
+| Cr texture flicker, face core (change of the Cr high-pass residual) | 1.99 / 0.36 / 0.10 | 1.90 / 0.06 / 0.09 | 2.52 / 0.62 / 0.15 | 1.89 / -0.20 / -0.03 |
+| Brightness flicker, face core (lag-1 change of mean Y) | 2.60 / 2.14 / 0.71 | -0.18 / -0.19 / -0.24 | 0.61 / 0.32 / -0.05 | -0.26 / -0.19 / -0.16 |
+| Change after motion compensation, face core | 1.57 / 1.08 / 0.02 | -0.51 / -0.45 / -0.39 | 1.53 / 1.04 / 0.19 | -0.34 / -0.49 / -0.30 |
+| Control: Cr change in the ring around the face | 0.01 / 0.05 / 0.03 | 0.02 / 0.03 / 0.01 | 0.04 / 0.05 / 0.04 | 0.54 / -0.01 / 0.01 |
+
+- Consecutive frames reveal a trace that single frames miss, and it is the first trace common to all four methods: the fine chrominance texture of the face flickers from frame to frame (d_av 1.9-2.5 at c0; the fake clip has the larger change in 97-100% of matched clips). In the single-frame analysis no feature differed consistently for all four methods (Section II.5).
+- The traces differ by method in an interpretable way. Deepfakes and FaceSwap, which synthesise a new face in every frame, also flicker in brightness or colour and change more than motion explains (Deepfakes: brightness 2.60, colour 1.67, motion-compensated change 1.57; FaceSwap: colour 1.84, motion-compensated change 1.53). Face2Face and NeuralTextures, which re-render the target's own face, are smoother than the real video in brightness and after motion compensation (negative d_av) - while still flickering in fine chroma texture.
+- The control behaves as expected: in the ring around the face the fakes change no more than the real video (|d_av| <= 0.07 for Deepfakes, Face2Face, FaceSwap), so the effect is confined to the manipulated face and is not a whole-frame encoding difference. NeuralTextures is the exception at c0 (0.54), consistent with its re-rendering of a larger region seen in the resampling analysis (Section II.14).
+- Compression: H.264 at c23 removes most of the fine chroma-texture flicker (its quantisation removes exactly those high frequencies), but the brightness flicker of Deepfakes (2.14) and the motion-compensated change of Deepfakes and FaceSwap (1.08, 1.04) persist. At c40 only Deepfakes keeps a clear trace (brightness flicker, 0.71); Face2Face and NeuralTextures keep their smaller "too smooth" signature (-0.3 to -0.4).
+
+| Clip AUC, temporal / static | Deepfakes | Face2Face | FaceSwap | NeuralTextures | Real vs any fake |
+|---|---|---|---|---|---|
+| c0 | 0.99 / 0.84 | 0.98 / 0.80 | 0.99 / 0.82 | 0.98 / 0.68 | 0.99 / 0.73 |
+| c23 | 0.98 / 0.77 | 0.72 / 0.65 | 0.92 / 0.65 | 0.68 / 0.62 | 0.80 / 0.64 |
+| c40 | 0.84 / 0.77 | 0.66 / 0.63 | 0.69 / 0.58 | 0.68 / 0.61 | 0.67 / 0.65 |
+
+- Clip AUC from the Section II.13 procedure (logistic regression, folds of whole split pairs), temporal features / clip means of the same per-frame statistics. On the same frames, the temporal features separate fake from real clips of unseen identities far better than the clip means of the same per-frame statistics, at every level (c0: 0.98-0.99 vs 0.68-0.84; every observed AUC above all 20 label-permutation values, whose 95th percentile was 0.55-0.61). Adding the static features to the temporal ones changes the AUC by at most 0.03 (up or down).
+- Compared with the single-frame combination of all four families (Section II.13: 0.75-0.94 at c0, 0.59-0.72 at c40), a short clip of 8 frames carries more information at every level - but the comparison is not like for like (a clip contains 8 frames, a frame-level model sees one).
+- As for single frames, a temporal model trained on c0 does not transfer to c40 (0.50-0.67); trained on c23 it still recognises c0 Deepfakes and FaceSwap clips (0.99, 0.98).
+
+![Key temporal effects (d_av with 95% cluster-bootstrap CI, filled = supported) per method and compression level: three face-core traces and two ring controls.](figures/compression50/temporal_key_effects.png)
+
+Limitations: clips of 8 frames (0.27 s at 30 fps) and 8 clips per video; the frame types inside a clip (P / B, Section II.7) are not controlled at c23 / c40, although real and fake were encoded by the same pipeline at identical frame indices; optical flow on 224 x 224 crops is coarse for small motions; and the clip-level AUCs, like those of Section II.13, measure information in this subset of FF++ under identity-disjoint cross-validation, not the performance of a deployable detector.
+
+Answer to the temporal question: yes - consecutive frames reveal manipulation traces that single-frame analysis misses. Fine chrominance texture flickers in the faces of all four methods, which is the first trace shared by every method in this study; Deepfakes and FaceSwap also flicker in brightness and colour, whereas Face2Face and NeuralTextures are temporally too smooth. These traces are much stronger than the single-frame ones in uncompressed video (d_av up to 2.6, clip AUC 0.98-0.99), survive moderate compression for Deepfakes and FaceSwap, and largely vanish at c40.

@@ -15,6 +15,15 @@ FS_ORDER = ["best single feature", "wavelet only (logreg)", "spatial only (logre
 HIGHLIGHT = "#2a78d6"
 
 
+def _confs(head: pd.DataFrame) -> list[str]:
+    """Known configurations in fixed order, then any other family's "<family> only" rows (new families)."""
+    present = set(head["config"])
+    known = [c for c in FS_ORDER if c in present]
+    extra = sorted(c for c in present if c not in FS_ORDER)
+    return ([c for c in known if c.startswith("best")] + [c for c in known if "only" in c] + extra
+            + [c for c in known if c.startswith("all")])
+
+
 def _tasks(df):
     order = ["Deepfakes", "Face2Face", "FaceSwap", "NeuralTextures", "any"]
     return [t for t in order if t in set(df["task"])]
@@ -30,7 +39,7 @@ def plot_featuresets(head: pd.DataFrame, null: pd.DataFrame, metric: str, out: P
         return None
     apply_style()
     levels, tasks = sorted(head["level"].unique()), _tasks(head)
-    confs = [c for c in FS_ORDER if c in set(head["config"])]
+    confs = _confs(head)
     fig, axes = plt.subplots(len(levels), len(tasks), figsize=(2.6 * len(tasks) + 1.2, 0.32 * len(confs) * len(levels) + 1.2),
                              sharex=True, sharey=True, squeeze=False)
     for i, lv in enumerate(levels):
@@ -146,7 +155,7 @@ def plot_vs_compression(head: pd.DataFrame, metric: str, out: Path) -> Path | No
     for j, t in enumerate(tasks):
         ax = axes[0, j]
         h = head[head["task"] == t]
-        for c in [x for x in FS_ORDER if x in set(h["config"])]:
+        for c in _confs(h):
             g = h[h["config"] == c].set_index("level").reindex(levels)
             st = style.get(c, dict(color=INK_2, lw=0.9, alpha=0.7))
             ax.plot(range(len(levels)), g[f"{metric}_avgscore"], marker="o", ms=3,
