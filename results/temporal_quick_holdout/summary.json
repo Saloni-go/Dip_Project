@@ -1,0 +1,12 @@
+{
+  "holdout_clips": 72,
+  "holdout_split_pairs": 6,
+  "paired_bootstrap_interval": [
+    -0.2777777777777778,
+    0.02777777777777768
+  ],
+  "shared_identities": 0,
+  "temporal_minus_static_video_auc": -0.08333333333333337,
+  "training_clips": 72,
+  "training_split_pairs": 6
+}

@@ -1,0 +1,10 @@
+{
+  "frame_count_mismatch_videos": 0,
+  "max_abs_time_error_s": 3.3333333604446125e-07,
+  "n_probed": 6848,
+  "n_sampled": 6848,
+  "pict_type_share": {
+    "c0/I": 0.0045,
+    "c0/P": 0.9955
+  }
+}

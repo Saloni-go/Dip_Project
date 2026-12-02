@@ -379,7 +379,108 @@ python scripts/temporal_flicker_figure.py --temporal-dir <outputs/main50/tempora
     --out reports/figures/main50/temporal_flicker.png   # one clip, real vs fakes, fixed selection rule
 ```
 
+### Quick temporal benchmark
+
+`configs/temporal_quick.yaml` uses six official FF++ split pairs, Deepfakes and `c40`. It extracts three
+eight-frame clips per video. Each clip gets a fixed face crop from its own video in one decode pass.
+The benchmark compares temporal features with static features from the same clips using grouped folds and
+fixed-regularization logistic regression. The first pass uses one repeat and 100 bootstrap draws.
+
+Run these commands from the repo root with the selected originals and Deepfakes files under `data/FaceForensics`.
+
+```bash
+python scripts/prepare_dataset.py all --config configs/temporal_quick.yaml
+python scripts/temporal_analysis.py extract --config configs/temporal_quick.yaml
+python scripts/combination_analysis.py run --config configs/temporal_quick.yaml
+```
+
+Read video AUC in `outputs/temporal_quick/combination/headline.csv` and extraction timing and crop counts in
+`outputs/temporal_quick/temporal/summary.json`. For a larger run, expand `dataset.id_subset` in whole split pairs
+and use a separate output directory. `--workers` controls extraction parallelism.
+
+### Local video interface
+
+After the quick benchmark has extracted features, start the demo from the same Python environment.
+
+```bash
+python scripts/video_demo.py
+```
+
+Open [Deepfake Check](http://127.0.0.1:8765) and choose an MP4. The demo fits the quick static baseline once
+at startup, scores up to three face clips, and reports their mean score and an experimental verdict. Scores
+between 0.45 and 0.55 give an inconclusive verdict. Each upload is removed after analysis.
+
+### Held-out brightness-flicker test
+
+`configs/flicker_holdout.yaml` selects ten official FF++ test split pairs outside the original 50-target study.
+For Deepfakes and their matched originals, it uses the same frame indices and face crop at c23 and c40.
+The measurement is the mean absolute change in mean face-core luminance between consecutive frames.
+The two comparisons test the fake-minus-original gap at c40 and the reduction of that gap from c23 to c40.
+The script averages clips per target and targets per split pair, then applies a split-pair sign-flip test
+with Holm correction across the two comparisons.
+
+```bash
+python scripts/prepare_dataset.py all --config configs/flicker_holdout.yaml
+python scripts/temporal_analysis.py extract --config configs/flicker_holdout.yaml
+python scripts/flicker_hypothesis.py
+```
+
+The run writes `outputs/flicker_holdout/temporal/flicker_hypothesis.csv`. The
+[held-out results](results/flicker_holdout/temporal/flicker_hypothesis.csv) and
+[brightness-flicker figure](reports/figures/flicker_holdout/brightness_flicker_gap.png) are available in this repository.
+
+## Cross-dataset validation (report Section II.19)
+
+Second dataset: Google/Jigsaw **DeepFakeDetection (DFD)**, distributed with FF++ (same access, same raw / c23 /
+c40 encodings) but with other people (28 actors), scenes, cameras (1080p, 24 fps) and generator. 50 pairs
+(25 actors x 2 scenes, one fake per original, fixed seed), c23 and c40, renamed to the FF++ scheme by
+`scripts/prepare_dfd.py` (`data/DFD/dfd_mapping.csv` keeps the DFD names; the two videos of an actor form a
+split pair, `configs/dfd_splits/`). Data and outputs in `~/dip_dfd` on ADA (/share1 file quota).
+
+DFD fakes are **not index-aligned**: shorter than the original, pair-specific start, and they skip frames. With
+`dataset.frame_map.enabled` (used only by `configs/dfd50.yaml`) every fake frame k is matched to the original frame
+j(k) with the highest PSNR (both videos decoded, grey 192 x 108), accepted with PSNR >= 30 dB, a margin >= 0.5 dB
+over matches more than 2 frames away and a locally smooth mapping; the manifest samples matched fake frames and
+reads the original at j(k) (`match_key` / `match_frame` carry k, so crop windows follow the mapping). Outputs:
+`metadata/frame_map.parquet`, `frame_map_summary.csv`. 98% of fake frames matched; 1 pair (fake of 29 frames)
+excluded -> 49 pairs.
+
+`scripts/cross_dataset.py` (job `scripts/slurm/cross_dataset.sbatch`) compares the studies: replication of the
+single-feature effects (FF++ method x level vs DFD, sign agreement, also-supported share, Spearman of d_av), and
+transfer of models fitted on all of one dataset and scored on the other (logistic regression, all features or per
+family, best single feature; frame / video / paired AUC with cluster-bootstrap CIs). Result: 98% of FF++ Deepfakes
+c23 differences have the same sign on DFD (92% also supported), but models transfer only weakly (AUC 0.51-0.58
+vs 0.62 within DFD); paired AUC 0.72-0.75 - the change is shared, the baseline is dataset-specific.
+
+Temporal analysis on DFD (`configs/dfd_temporal.yaml`, c23 / c40): clips only where the 8 fake frames map to 8
+consecutive original frames (`temporal/extract.py`, `aligned_clip_starts`). The FF++ flicker of Deepfakes /
+FaceSwap does not recur (DFD fakes are too smooth instead); clip models transfer better than frame models (FF++
+Deepfakes -> DFD AUC 0.70, DFD -> FF++ Deepfakes 0.84). Raw DFD (`configs/dfd_temporal_raw.yaml`,
+`scripts/slurm/dfd_temporal_chain.sh`, 20 pairs on /share1) is prepared but was not downloadable at a usable speed.
+
+```bash
+python scripts/prepare_dfd.py --out ~/dip_dfd/data/DFD --comps c23 c40     # login node, ~0.85 GB
+bash scripts/slurm/dfd_chain.sh                                            # validate -> ... -> cross_dataset
+SKIP_VALIDATE=1 bash scripts/slurm/dfd_chain.sh                            # resume after validation
+STORE=$HOME/dip_dfd CONFIG=configs/dfd_temporal.yaml sbatch scripts/slurm/temporal.sbatch      # temporal, c23/c40
+FFPP_SET=temporal_comp CONFIG=configs/dfd_temporal.yaml sbatch scripts/slurm/cross_dataset.sbatch
+```
+(The validation job exits 1 when any pair is unusable - here the 29-frame fake - while still writing everything
+the next steps need; hence `SKIP_VALIDATE`.)
+
+## Data and results
+
+- `results/` (in this repo): the small result tables of the three Part II studies (`main50`, `compression50`,
+  `dfd50`; CSV / JSON, 37 MB) - every number in the report comes from these. See `results/README.md`.
+- Google Drive: the full outputs as tar archives (features, statistics, models, visualizations; 3.9 GB) with a
+  README and SHA-256 checksums, in Saloni Goyal's Drive under `DIP/Dip_Project outputs (2026-12-02)` (private;
+  ask for access). Uploaded from ADA with `rclone copy ~/drive_export "gdrive:DIP/Dip_Project outputs (2026-12-02)"`
+  (archives built per study with `tar --exclude="*/faces/*"`).
+- Not shared: the videos and the face crops (derived from FF++ / DFD, whose terms of use forbid redistribution).
+  Both are re-created exactly by the pipeline from the official download.
+
 ## Possible extensions (not done)
 
 1. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
-2. Cross-dataset validation (Celeb-DF, DFDC, DeeperForensics); temporal analysis with longer clips or I-frame-aligned clips.
+2. Further datasets (Celeb-DF, DFDC, DeeperForensics); DFD at raw quality (prepared: `configs/dfd_temporal_raw.yaml`),
+   which would test the chroma flicker of II.16; temporal analysis with longer clips or I-frame-aligned clips.

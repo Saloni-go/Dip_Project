@@ -1,0 +1,19 @@
+{
+  "common_features": {
+    "temporal": 42,
+    "tstatic": 11
+  },
+  "dfd_config": "configs/dfd_temporal.yaml",
+  "ffpp_config": "configs/temporal_compression50.yaml",
+  "git": {
+    "commit": "2af860e425ea6bb9e7f8216193aa4f8d0a03aba1",
+    "dirty": true
+  },
+  "n_bootstrap": 500,
+  "n_crops": {
+    "dfd": 1540,
+    "ffpp": 5136
+  },
+  "seconds": 18.9,
+  "slurm_job_id": "112211"
+}

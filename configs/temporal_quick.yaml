@@ -1,0 +1,31 @@
+# First-pass temporal benchmark: six FF++ split pairs, Deepfakes, heavy compression.
+# Only the temporal branch and combination model are needed after dataset preparation.
+base: configs/compression50.yaml
+dataset:
+  compressions: [c40]
+  methods: [Deepfakes]
+  id_subset: ["585", "599", "469", "481", "183", "253", "672", "720", "866", "878", "339", "392"]
+metadata:
+  decode_check: first
+  workers: 2
+sampling: {n_frames: 4}
+outputs: {dir: outputs/temporal_quick}
+temporal:
+  box_source: self
+  n_clips: 3
+  clip_length: 8
+  workers: 4
+branch_dirs: {temporal: temporal, tstatic: temporal}
+evaluation:
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/temporal_quick/evaluation}
+combination:
+  families: [tstatic, temporal]
+  tasks: [Deepfakes]
+  n_folds: 3
+  n_repeats: 1
+  Cs: [1.0]
+  hgb_feature_sets: []
+  n_null: 0
+  n_bootstrap: 100
+  plots: {dir: visualizations/temporal_quick/combination}

@@ -134,6 +134,12 @@ def wide_table(cfg: dict, family: str) -> tuple[pd.DataFrame, list[str]]:
     long = pd.read_parquet(eval_dir(cfg) / "features_long" / f"{family}.parquet")
     ids = [c for c in ID_COLS if c in long.columns]
     wide = long.pivot_table(index="sample_id", columns="feature", values="value", observed=True, aggfunc="first")
+    # ``feature`` is stored as a categorical column for compact Parquet tables.
+    # Pandas then preserves it as a CategoricalIndex after pivoting, and recent
+    # pandas versions reject DataFrame.join() on that column index (``right[:]``
+    # is interpreted as a categorical label rather than a slice). Features are
+    # ordinary string names downstream, so normalise the index before joining.
+    wide.columns = pd.Index(wide.columns.astype(str), name=wide.columns.name)
     meta = long.drop_duplicates("sample_id").set_index("sample_id")[[c for c in ids if c != "sample_id"]]
     wide = meta.join(wide).reset_index()
     for c in ("role", "method", "category", "compression", "split"):

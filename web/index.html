@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="description" content="Local face forensics demo for MP4 video.">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/style.css">
+    <script defer src="/app.js"></script>
+    <title>Deepfake Check</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Deepfake Check</h1>
+        <p>Videos are processed on this computer.</p>
+      </header>
+
+      <div class="workspace">
+        <section class="panel" aria-labelledby="input-heading">
+          <h2 id="input-heading">Input</h2>
+          <form id="upload">
+            <label id="drop-area" class="drop-area">
+              <input id="file" type="file" accept=".mp4,video/mp4" aria-describedby="format">
+              <span class="play-icon" aria-hidden="true"></span>
+              <strong>Choose or drop a video</strong>
+              <span id="format">MP4 · up to 100 MB</span>
+            </label>
+            <video id="preview" controls playsinline preload="metadata" aria-label="Selected video preview" hidden></video>
+            <div class="selected" id="selected" hidden>
+              <span id="filename"></span>
+              <label class="replace" for="file">Change</label>
+            </div>
+            <button id="analyze" type="submit" disabled>Analyze video</button>
+            <p id="error" class="error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <section class="panel" aria-labelledby="output-heading">
+          <h2 id="output-heading">Output</h2>
+          <div id="output" aria-live="polite" aria-atomic="true">
+            <div class="verdict">
+              <span>Verdict</span>
+              <p id="verdict">Awaiting video</p>
+            </div>
+            <div class="score" id="score-panel" hidden>
+              <div class="score-line">
+                <span>Manipulation score</span>
+                <strong id="score"></strong>
+              </div>
+              <meter id="meter" min="0" max="1" value="0" aria-label="Manipulation score"></meter>
+            </div>
+            <dl class="details" id="details" hidden>
+              <div><dt>Clips scored</dt><dd id="coverage"></dd></div>
+              <div><dt>Analysis time</dt><dd id="elapsed"></dd></div>
+            </dl>
+            <p id="note" class="note" hidden></p>
+          </div>
+        </section>
+      </div>
+
+      <footer>Experimental baseline tested on a small FaceForensics++ c40 sample. Treat the verdict as a model signal.</footer>
+    </main>
+  </body>
+</html>

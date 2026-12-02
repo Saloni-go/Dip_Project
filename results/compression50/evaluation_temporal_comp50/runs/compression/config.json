@@ -1,0 +1,540 @@
+{
+  "branch_dirs": {
+    "temporal": "temporal_comp50",
+    "tstatic": "temporal_comp50"
+  },
+  "colour": {
+    "accumulate_maps": true,
+    "chrominance_channels": [
+      "Cb",
+      "Cr",
+      "a",
+      "b",
+      "H",
+      "S"
+    ],
+    "chunk_size": 64,
+    "compare": {
+      "fdr_alpha": 0.05,
+      "levels": [
+        "frame",
+        "video"
+      ]
+    },
+    "hist_bins": 64,
+    "hp_hist_range": 64.0,
+    "hue_min_saturation": 20.0,
+    "hue_mode": "paper",
+    "luminance_channels": [
+      "Y",
+      "L",
+      "V"
+    ],
+    "map_channels": [
+      "Y",
+      "Cb",
+      "Cr"
+    ],
+    "percentiles": [
+      1,
+      5,
+      25,
+      50,
+      75,
+      95,
+      99
+    ],
+    "plots": {
+      "dir": "visualizations/compression50/colour",
+      "distributions": [
+        [
+          "raw",
+          "std"
+        ],
+        [
+          "hp",
+          "energy"
+        ],
+        [
+          "hp",
+          "hist_entropy"
+        ]
+      ],
+      "heatmaps": [
+        [
+          "raw",
+          "mean"
+        ],
+        [
+          "raw",
+          "std"
+        ],
+        [
+          "hp",
+          "energy"
+        ],
+        [
+          "hp",
+          "kurtosis"
+        ]
+      ],
+      "hist_distance": "js",
+      "n_examples": 1,
+      "seed": 0
+    },
+    "precision": "uint8",
+    "rgb_channels": [
+      "R",
+      "G",
+      "B"
+    ],
+    "stat_border": 2
+  },
+  "combination": {
+    "Cs": [
+      0.001,
+      0.01,
+      0.1,
+      1.0
+    ],
+    "dir_name": "combination_temporal_comp50",
+    "families": [
+      "tstatic",
+      "temporal"
+    ],
+    "family_ablation": true,
+    "hgb": {
+      "l2_regularization": 1.0,
+      "learning_rate": 0.05,
+      "max_iter": 300,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 40
+    },
+    "hgb_feature_sets": [
+      "all"
+    ],
+    "inner_folds": 3,
+    "levels": null,
+    "max_iter": 3000,
+    "mixed_training": true,
+    "n_bootstrap": 500,
+    "n_folds": 5,
+    "n_jobs": "auto",
+    "n_null": 20,
+    "n_repeats": 3,
+    "null_level": "c0",
+    "plots": {
+      "dir": "visualizations/compression50/combination_temporal"
+    },
+    "seed": 2026,
+    "tasks": [
+      "Deepfakes",
+      "Face2Face",
+      "FaceSwap",
+      "NeuralTextures",
+      "any"
+    ],
+    "top_k": 15
+  },
+  "dataset": {
+    "alignment_check": {
+      "downscale": 4,
+      "enabled": true,
+      "max_offset": 3,
+      "min_fraction": 0.8,
+      "n_frames": 8,
+      "tolerance_db": 0.5
+    },
+    "compressions": [
+      "c0",
+      "c23",
+      "c40"
+    ],
+    "expected_pairs": "splits",
+    "id_subset": [
+      "585",
+      "599",
+      "469",
+      "481",
+      "183",
+      "253",
+      "672",
+      "720",
+      "866",
+      "878",
+      "339",
+      "392",
+      "828",
+      "830",
+      "252",
+      "266",
+      "033",
+      "097",
+      "210",
+      "241",
+      "945",
+      "044",
+      "134",
+      "192",
+      "942",
+      "943",
+      "035",
+      "036",
+      "917",
+      "924",
+      "263",
+      "284",
+      "648",
+      "654",
+      "712",
+      "716",
+      "986",
+      "994",
+      "644",
+      "657",
+      "055",
+      "147",
+      "159",
+      "175",
+      "980",
+      "992",
+      "272",
+      "396",
+      "811",
+      "920"
+    ],
+    "methods": [
+      "Deepfakes",
+      "Face2Face",
+      "FaceSwap",
+      "NeuralTextures"
+    ],
+    "root": "data/FaceForensics",
+    "splits_dir": "configs/ffpp_splits",
+    "video_extensions": [
+      ".mp4"
+    ]
+  },
+  "evaluation": {
+    "compressions": null,
+    "dir_name": "evaluation_temporal_comp50",
+    "exclude_patterns": [
+      "^rs_.*_(status|preproc|error)$",
+      "^rs_.*_(N_v|N_h|n_patches|n_tests_[vh]|tv_iterations|jpeg_handling)$",
+      "^rs_.*_d_star_",
+      "^rs_control_"
+    ],
+    "families": [
+      "tstatic",
+      "temporal"
+    ],
+    "inference": {
+      "ci_level": 0.95,
+      "exact_max": 16,
+      "mixed_model": false,
+      "n_bootstrap": 2000,
+      "n_permutations": 10000,
+      "ovl_bins": 50,
+      "seed": 2026
+    },
+    "interpretation": {
+      "alpha": 0.05,
+      "attenuation_flag": 0.5,
+      "magnitude_thresholds": [
+        0.2,
+        0.5,
+        0.8
+      ],
+      "min_videos": 5,
+      "ovl_high": 0.8,
+      "redundancy_rho": 0.9,
+      "shortlist_k": 12
+    },
+    "multiple_testing": {
+      "methods": [
+        "bh",
+        "by",
+        "holm"
+      ],
+      "p_column": "p_signflip_video",
+      "scopes": [
+        "primary",
+        "global"
+      ]
+    },
+    "plots": {
+      "dir": "visualizations/compression50/evaluation_temporal",
+      "n_feature_plots": 6
+    },
+    "run_name": "compression"
+  },
+  "experiments": {
+    "alignment_max_offset": 2,
+    "ccc_stable": 0.9,
+    "exact_max": 16,
+    "iframe_min_frames": 4,
+    "iframe_n_frames": 16,
+    "n_permutations": 10000,
+    "plots": {
+      "dir": "visualizations/compression50/experiments"
+    },
+    "profile_k": 20,
+    "reference_level": "c0",
+    "retained_min": 0.5,
+    "seed": 2026,
+    "shift_large": 0.5,
+    "trajectory_k": 4
+  },
+  "faces": {
+    "batch_size": 16,
+    "boundary": "shift",
+    "box_reference": "c0",
+    "box_source": "original",
+    "detect_on_manipulated": true,
+    "detector": "mtcnn",
+    "device": "cpu",
+    "enlarge": 1.3,
+    "interpolation": "auto",
+    "min_confidence": 0.9,
+    "mtcnn": {
+      "factor": 0.709,
+      "min_face_size": 20,
+      "thresholds": [
+        0.6,
+        0.7,
+        0.7
+      ]
+    },
+    "n_visual_samples": 8,
+    "output_size": 224,
+    "select": "largest",
+    "targets_per_shard": 5,
+    "visualization_dir": "visualizations/compression50/faces"
+  },
+  "logging": {
+    "dir": "logs",
+    "level": "INFO"
+  },
+  "metadata": {
+    "decode_check": "full",
+    "use_ffprobe": true,
+    "workers": "auto"
+  },
+  "outputs": {
+    "dir": "outputs/compression50"
+  },
+  "resampling": {
+    "beta": 0.005,
+    "compare": {
+      "fdr_alpha": 0.05,
+      "levels": [
+        "frame",
+        "video"
+      ]
+    },
+    "cross_validation": true,
+    "directions": "both",
+    "epsilon": 1.0,
+    "jpeg_block": 8,
+    "jpeg_post_suppress": 3,
+    "jpeg_suppression": true,
+    "patch_ratio": 0.1,
+    "plots": {
+      "dir": "visualizations/compression50/resampling",
+      "n_examples": 1,
+      "seed": 0
+    },
+    "preprocess": "tv",
+    "r": 20,
+    "rank_half_size": 3,
+    "reference_log_thresholds": {
+      "none": -17.0,
+      "rank": -5.0,
+      "tv": -7.0
+    },
+    "sources": [
+      "native"
+    ],
+    "store_curves": true,
+    "tv_dt": 0.248,
+    "tv_lambda": 1.0,
+    "tv_max_iter": 5000,
+    "tv_tolerance": 0.001,
+    "variant": "paper",
+    "workers": "auto"
+  },
+  "sampling": {
+    "align_across_compressions": true,
+    "jitter": false,
+    "manifest_variant": "uniform",
+    "margin_frames": 0,
+    "n_frames": 32,
+    "seed": 2026,
+    "strategy": "uniform",
+    "write_csv": true
+  },
+  "spatial": {
+    "accumulate_maps": true,
+    "channels": [
+      "Y"
+    ],
+    "chunk_size": 64,
+    "compare": {
+      "fdr_alpha": 0.05,
+      "levels": [
+        "frame",
+        "video"
+      ],
+      "top_k": 15
+    },
+    "edge_thresholds": [
+      32.0,
+      128.0
+    ],
+    "hist_bins": 64,
+    "hist_ranges": {
+      "gauss": [
+        0.0,
+        255.0
+      ],
+      "gradmag": [
+        0.0,
+        256.0
+      ],
+      "lapresp": [
+        -64.0,
+        64.0
+      ],
+      "lpyr": [
+        -32.0,
+        32.0
+      ]
+    },
+    "laplacian_ksize": 1,
+    "n_levels": 5,
+    "orientation_bins": 8,
+    "orientation_min_magnitude": 4.0,
+    "percentiles": [
+      1,
+      5,
+      25,
+      50,
+      75,
+      95,
+      99
+    ],
+    "plots": {
+      "dir": "visualizations/compression50/spatial",
+      "distribution_features": [
+        [
+          "lpyr",
+          "energy"
+        ],
+        [
+          "gradmag",
+          "abs_mean"
+        ],
+        [
+          "gradmag",
+          "edge_density_t32"
+        ],
+        [
+          "lapresp",
+          "var"
+        ]
+      ],
+      "heatmap_stats": [
+        "energy",
+        "abs_mean",
+        "kurtosis"
+      ],
+      "n_examples": 2,
+      "profile_features": [
+        [
+          "lpyr",
+          "energy"
+        ],
+        [
+          "lpyr",
+          "kurtosis"
+        ],
+        [
+          "gradmag",
+          "abs_mean"
+        ],
+        [
+          "gradmag",
+          "edge_density_t32"
+        ],
+        [
+          "lapresp",
+          "var"
+        ],
+        [
+          "gradmag",
+          "ori_coherence"
+        ]
+      ],
+      "seed": 0
+    },
+    "sobel_ksize": 3,
+    "stat_border": 2
+  },
+  "temporal": {
+    "band": [
+      0.6,
+      0.9
+    ],
+    "box_reference": "c0",
+    "clip_length": 8,
+    "inner_frac": 0.5,
+    "margin_frames": 0,
+    "n_clips": 8,
+    "targets": null,
+    "workers": "auto"
+  },
+  "wavelet": {
+    "accumulate_maps": true,
+    "chunk_size": 128,
+    "compare": {
+      "fdr_alpha": 0.05,
+      "levels": [
+        "frame",
+        "video"
+      ],
+      "top_k": 15
+    },
+    "detail_hist_range": 64.0,
+    "hist_bins": 128,
+    "level": 1,
+    "mode": "periodization",
+    "near_zero_threshold": 1.0,
+    "percentiles": [
+      1,
+      5,
+      25,
+      50,
+      75,
+      95,
+      99
+    ],
+    "plots": {
+      "dir": "visualizations/compression50/wavelet",
+      "distribution_stats": [
+        "energy",
+        "abs_mean",
+        "kurtosis",
+        "hist_entropy"
+      ],
+      "heatmap_stats": [
+        "energy",
+        "abs_mean",
+        "kurtosis"
+      ],
+      "n_examples": 2,
+      "seed": 0
+    },
+    "scale": "uint8",
+    "wavelet": "haar"
+  }
+}

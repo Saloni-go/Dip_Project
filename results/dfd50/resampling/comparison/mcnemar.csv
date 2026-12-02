@@ -1,0 +1,3 @@
+source,method,rule,n_pairs,both,neither,fake_only_b,real_only_c,p_mcnemar_exact
+native,DeepFakeDetection,detected_eps,3136,6,3006,71,53,0.1265100563218553
+native,DeepFakeDetection,detected_ref,3136,0,3136,0,0,1.0

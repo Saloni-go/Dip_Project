@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .config import REPO_ROOT, resolve_path
 from .dataset.inventory import PROBE_STATUSES, scan_dataset
+from .dataset.layout import canonical_compression
 from .dataset.naming import normalize_id
 from .dataset.pairing import annotate_pairs
 from .dataset.splits import expected_sources, load_splits, split_of_ids
@@ -119,6 +120,8 @@ def run_align(cfg: dict):
     from .dataset.alignment import check_pairs
 
     P, s = output_paths(cfg), cfg["dataset"]["alignment_check"]
+    if cfg["dataset"].get("frame_map", {}).get("enabled"):
+        return run_frame_map(cfg)
     if not s.get("enabled", True):
         log.info("align: disabled")
         return None
@@ -134,13 +137,56 @@ def run_align(cfg: dict):
     return res
 
 
+def _frame_map_path(cfg: dict) -> Path:
+    return output_paths(cfg)["pairs_annotated"].with_name("frame_map.parquet")
+
+
+def run_frame_map(cfg: dict):
+    """Per-frame time mapping fake -> original for fakes that are not index-aligned (DFD; dataset/alignment.py).
+    Computed at the faces.box_reference level (else the first listed level) and used for every level; the frame
+    counts of each video must agree across levels. Pairs with fewer valid frames than sampling.n_frames become
+    unusable (pair_status frame_unmatched)."""
+    from .dataset.alignment import build_frame_maps
+
+    P, s = output_paths(cfg), cfg["dataset"]["frame_map"]
+    pairs = read_table(P["pairs_annotated"])
+    ref = cfg["faces"].get("box_reference")
+    comps = [canonical_compression(c) for c in cfg["dataset"]["compressions"]]
+    ref = ref if ref in comps else comps[0]
+    workers = int(os.environ.get("SLURM_CPUS_PER_TASK", "1"))
+    maps, summ = build_frame_maps(pairs, dataset_root(cfg), s, ref, workers)
+    atomic_write_df(maps, _frame_map_path(cfg))
+    atomic_write_df(summ, P["pairs_annotated"].with_name("frame_map_summary.csv"))
+    meta = read_table(P["meta"]).drop_duplicates("rel_path").set_index("rel_path")
+    need = int(cfg["sampling"]["n_frames"])
+    bad = set(summ.loc[summ["n_valid"] < need, "target_id"].astype(str)) if len(summ) else set()
+    for t, g in pairs[pairs["usable"].astype(bool)].groupby("target_id"):
+        for col in ("original_rel_path", "manipulated_rel_path"):
+            if g[col].map(lambda p: int(meta.at[p, "n_frames"])).nunique() > 1:
+                log.warning("frame map: %s %s has different frame counts across levels -> unusable", t, col)
+                bad.add(str(t))
+    sel = pairs["target_id"].astype(str).isin(bad | (set(pairs["target_id"].astype(str)) - set(summ["target_id"].astype(str))))
+    pairs.loc[sel & pairs["usable"].astype(bool), "pair_status"] = "frame_unmatched"
+    pairs.loc[sel, "usable"] = False
+    atomic_write_df(pairs, P["pairs_annotated"])
+    log.info("frame map at %s: %d pairs, valid share median %.2f; unusable: %s", ref, len(summ),
+             summ["valid_share"].median() if len(summ) else float("nan"), sorted(bad))
+    return summ
+
+
 def run_manifest(cfg: dict):
     P, s = output_paths(cfg), cfg["sampling"]
     if not P["pairs_annotated"].is_file():
         raise FileNotFoundError(f"{P['pairs_annotated']} missing - run the 'metadata' step first")
+    fmaps = None
+    if cfg["dataset"].get("frame_map", {}).get("enabled"):
+        fm = read_table(_frame_map_path(cfg))
+        fm = fm[fm["valid"].astype(bool)]
+        fmaps = {str(t): dict(zip(g["fake_index"].astype(int), g["orig_index"].astype(int)))
+                 for t, g in fm.groupby("target_id")}
     manifest, groups = build_frame_manifest(read_table(P["pairs_annotated"]), read_table(P["meta"]),
                                             int(s["n_frames"]), int(s["margin_frames"]), bool(s["jitter"]),
-                                            int(s["seed"]), bool(s["align_across_compressions"]))
+                                            int(s["seed"]), bool(s["align_across_compressions"]), frame_maps=fmaps)
     atomic_write_df(manifest, P["manifest"])
     if s.get("write_csv", True):
         atomic_write_df(manifest, P["manifest_csv"])

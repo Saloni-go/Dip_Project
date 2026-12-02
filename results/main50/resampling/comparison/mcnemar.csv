@@ -1,0 +1,17 @@
+source,method,rule,n_pairs,both,neither,fake_only_b,real_only_c,p_mcnemar_exact
+native,Deepfakes,detected_eps,1600,81,1450,16,53,9.095063055186201e-06
+native,Deepfakes,detected_ref,1600,27,1554,1,18,7.62939453125e-05
+native,Face2Face,detected_eps,1024,46,891,9,78,7.467088418731596e-15
+native,Face2Face,detected_ref,1024,5,979,0,40,1.8189894035458565e-12
+native,FaceSwap,detected_eps,1600,42,1443,23,92,5.7870792629827734e-11
+native,FaceSwap,detected_ref,1600,5,1555,0,40,1.8189894035458565e-12
+native,NeuralTextures,detected_eps,1024,101,521,379,23,3.312363409682563e-84
+native,NeuralTextures,detected_ref,1024,40,705,274,5,2.8496363845397666e-74
+control,Deepfakes,detected_eps,1600,591,864,42,103,4.2905018827335674e-07
+control,Deepfakes,detected_ref,1600,272,1236,7,85,3.847409116639797e-18
+control,Face2Face,detected_eps,1024,311,612,24,77,1.1806803494439654e-07
+control,Face2Face,detected_ref,1024,162,810,20,32,0.12634707581392135
+control,FaceSwap,detected_eps,1600,600,849,57,94,0.0032594073594768777
+control,FaceSwap,detected_ref,1600,351,1143,100,6,4.467940297571179e-23
+control,NeuralTextures,detected_eps,1024,260,600,36,128,2.704921623416343e-13
+control,NeuralTextures,detected_ref,1024,77,829,1,117,7.162051980690033e-34

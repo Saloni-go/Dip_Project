@@ -1,0 +1,9 @@
+source,method,rule,n_pairs,both,neither,fake_only_b,real_only_c,p_mcnemar_exact
+native,Deepfakes,detected_eps,4800,3,4650,69,78,0.5095015886349892
+native,Deepfakes,detected_ref,4800,0,4800,0,0,1.0
+native,Face2Face,detected_eps,3072,0,2966,44,62,0.09824250442243818
+native,Face2Face,detected_ref,3072,0,3072,0,0,1.0
+native,FaceSwap,detected_eps,4800,6,4663,56,75,0.1154544882922597
+native,FaceSwap,detected_ref,4800,0,4800,0,0,1.0
+native,NeuralTextures,detected_eps,3072,11,2549,461,51,1.2233044234255041e-83
+native,NeuralTextures,detected_ref,3072,0,2800,272,0,2.635549485807631e-82

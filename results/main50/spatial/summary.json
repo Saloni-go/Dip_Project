@@ -1,0 +1,16 @@
+{
+  "branch": "spatial",
+  "config_hash": "3ef61a6c195fbf8f",
+  "elapsed_s": 246.9,
+  "n_feature_columns": 479,
+  "n_rows": 6848,
+  "n_shards": 10,
+  "rows_by_method": {
+    "Deepfakes": 1600,
+    "Face2Face": 1024,
+    "FaceSwap": 1600,
+    "NeuralTextures": 1024,
+    "original": 1600
+  },
+  "slurm_job_id": "63869"
+}

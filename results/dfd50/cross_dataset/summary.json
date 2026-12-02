@@ -1,0 +1,21 @@
+{
+  "common_features": {
+    "colour": 381,
+    "resampling": 16,
+    "spatial": 479,
+    "wavelet": 243
+  },
+  "dfd_config": "configs/dfd50.yaml",
+  "ffpp_config": "configs/compression50_grid16.yaml",
+  "git": {
+    "commit": "e8ebf99710ddae1c6537e5fc847c9af363116510",
+    "dirty": true
+  },
+  "n_bootstrap": 500,
+  "n_crops": {
+    "dfd": 6272,
+    "ffpp": 20544
+  },
+  "seconds": 106.9,
+  "slurm_job_id": "112106"
+}

@@ -1,0 +1,22 @@
+{
+  "chrominance_channels": [
+    "Cb",
+    "Cr",
+    "a",
+    "b",
+    "H",
+    "S"
+  ],
+  "fdr_family": "(group, method)",
+  "levels": [
+    "frame",
+    "video"
+  ],
+  "luminance_channels": [
+    "Y",
+    "L",
+    "V"
+  ],
+  "n_features": 392,
+  "note": "descriptive comparison of colour statistics and high-pass residuals; ColorDense/LightDense not reproduced"
+}

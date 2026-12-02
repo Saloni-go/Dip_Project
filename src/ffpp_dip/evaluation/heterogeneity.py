@@ -52,10 +52,15 @@ def method_heterogeneity(D_by_method: dict[str, pd.DataFrame], effects: pd.DataF
                     row["friedman_p"] = np.nan
         dav = [eff.loc[(m, f), "d_av_video"] for m in methods if (m, f) in eff.index]
         md = [eff.loc[(m, f), "mean_diff_video"] for m in methods if (m, f) in eff.index]
-        if dav:
-            row.update(d_av_min=float(np.nanmin(dav)), d_av_max=float(np.nanmax(dav)),
-                       d_av_range=float(np.nanmax(dav) - np.nanmin(dav)),
+        finite_dav = np.asarray(dav, dtype=float)
+        finite_dav = finite_dav[np.isfinite(finite_dav)]
+        if len(finite_dav):
+            row.update(d_av_min=float(np.min(finite_dav)), d_av_max=float(np.max(finite_dav)),
+                       d_av_range=float(np.max(finite_dav) - np.min(finite_dav)),
                        sign_agreement=float(len({np.sign(x) for x in md if np.isfinite(x) and x != 0}) <= 1))
+        elif dav:
+            # Tiny smoke runs can have no finite video-level effect sizes.
+            row.update(d_av_min=np.nan, d_av_max=np.nan, d_av_range=np.nan, sign_agreement=np.nan)
         rows.append(row)
     return pd.DataFrame(rows)
 
