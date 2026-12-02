@@ -379,6 +379,56 @@ python scripts/temporal_flicker_figure.py --temporal-dir <outputs/main50/tempora
     --out reports/figures/main50/temporal_flicker.png   # one clip, real vs fakes, fixed selection rule
 ```
 
+### Quick temporal benchmark
+
+`configs/temporal_quick.yaml` uses six official FF++ split pairs, Deepfakes and `c40`. It extracts three
+eight-frame clips per video. Each clip gets a fixed face crop from its own video in one decode pass.
+The benchmark compares temporal features with static features from the same clips using grouped folds and
+fixed-regularization logistic regression. The first pass uses one repeat and 100 bootstrap draws.
+
+Run these commands from the repo root with the selected originals and Deepfakes files under `data/FaceForensics`.
+
+```bash
+python scripts/prepare_dataset.py all --config configs/temporal_quick.yaml
+python scripts/temporal_analysis.py extract --config configs/temporal_quick.yaml
+python scripts/combination_analysis.py run --config configs/temporal_quick.yaml
+```
+
+Read video AUC in `outputs/temporal_quick/combination/headline.csv` and extraction timing and crop counts in
+`outputs/temporal_quick/temporal/summary.json`. For a larger run, expand `dataset.id_subset` in whole split pairs
+and use a separate output directory. `--workers` controls extraction parallelism.
+
+### Local video interface
+
+After the quick benchmark has extracted features, start the demo from the same Python environment.
+
+```bash
+python scripts/video_demo.py
+```
+
+Open [Deepfake Check](http://127.0.0.1:8765) and choose an MP4. The demo fits the quick static baseline once
+at startup, scores up to three face clips, and reports their mean score and an experimental verdict. Scores
+between 0.45 and 0.55 give an inconclusive verdict. Each upload is removed after analysis.
+
+### Held-out brightness-flicker test
+
+`configs/flicker_holdout.yaml` selects ten official FF++ test split pairs outside the original 50-target study.
+For Deepfakes and their matched originals, it uses the same frame indices and face crop at c23 and c40.
+The measurement is the mean absolute change in mean face-core luminance between consecutive frames.
+The two comparisons test the fake-minus-original gap at c40 and the reduction of that gap from c23 to c40.
+The script averages clips per target and targets per split pair, then applies a split-pair sign-flip test
+with Holm correction across the two comparisons.
+
+```bash
+python scripts/prepare_dataset.py all --config configs/flicker_holdout.yaml
+python scripts/temporal_analysis.py extract --config configs/flicker_holdout.yaml
+python scripts/flicker_hypothesis.py
+```
+
+The run writes `outputs/flicker_holdout/temporal/flicker_hypothesis.csv`. The
+[held-out results](results/flicker_holdout/temporal/flicker_hypothesis.csv) and
+[brightness-flicker figure](reports/figures/flicker_holdout/brightness_flicker_gap.png) are available in this repository.
+
 ## Cross-dataset validation (report Section II.19)
 
 Second dataset: Google/Jigsaw **DeepFakeDetection (DFD)**, distributed with FF++ (same access, same raw / c23 /

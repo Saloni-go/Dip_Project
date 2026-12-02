@@ -65,6 +65,7 @@ def validate_download(root: str | Path, server_manifest: pd.DataFrame, meta: pd.
     cats = files.groupby("category").agg(expected=("name", "size"), present=("exists", "sum"),
                                          size_ok=("size_ok", "sum"), readable=("readable", "sum"))
     readable = files[files["readable"]]
+    flags = p["flags"].astype("string").fillna("")
     summary = {
         "expected_files": int(len(files)),
         "present_files": int(files["exists"].sum()),
@@ -79,7 +80,7 @@ def validate_download(root: str | Path, server_manifest: pd.DataFrame, meta: pd.
         "expected_pairs": int(len(p)),
         "usable_pairs": int(p["usable"].astype(bool).sum()),
         "pairs_by_status": {k: int(v) for k, v in p["pair_status"].value_counts().items()},
-        "pairs_with_flags": p.loc[p["flags"].fillna("") != "", ["pair_id", "flags", "frame_count_diff"]]
+        "pairs_with_flags": p.loc[flags != "", ["pair_id", "flags", "frame_count_diff"]]
                              .to_dict("records"),
         "bytes_local": int(files["local_size"].fillna(0).sum()),
         "bytes_server": int(files["server_size"].fillna(0).sum()),
