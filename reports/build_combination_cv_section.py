@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""Write reports/part2_combination.md (Section II.13) from a saved combination run - every number in the
-section is read from the run's result tables; figures are copied to reports/figures/combination/.
+"""Write reports/part2_combination_cv.md (Section II.17) from a saved combination run - every number in the
+section is read from the run's result tables; figures are copied to reports/figures/combination_cv/.
 
-    python reports/build_combination_section.py --run outputs/main50/combination/runs/v1 \
-        --figures visualizations/main50/combination/v1
+    python reports/build_combination_cv_section.py --run outputs/main50/combination_cv/runs/v1 \
+        --figures visualizations/main50/combination_cv/v1
 Then `python reports/assemble_final.py` inserts the section after II.12.
 """
 from __future__ import annotations
@@ -59,7 +59,7 @@ def build(rd: Path, figdir: Path | None) -> str:
         return r.iloc[0] if len(r) else None
 
     L = []
-    L.append("### II.13 Combining features: a classifier experiment (beyond the original scope)\n")
+    L.append("### II.17 Combining features: a classifier experiment (beyond the original scope)\n")
     L.append("Scope note. The proposal and Sections II.1-II.12 deliberately measured properties without training a "
              "classifier. This section goes beyond that scope to answer the question left open in II.11 - do "
              "individually weak features become useful when combined? It is an addition, not part of the original "
@@ -97,7 +97,7 @@ def build(rd: Path, figdir: Path | None) -> str:
     L.append("")
     if figdir and (figdir / "auc_overview_video_auc.png").is_file():
         L.append("![Video-level held-out AUC per feature set and model (mean +- SD over seeds); the shaded region is below the "
-                 "95th percentile of the label-permutation null.](figures/combination/auc_overview_video_auc.png)\n")
+                 "95th percentile of the label-permutation null.](figures/combination_cv/auc_overview_video_auc.png)\n")
 
     rows = []
     for t in TASKS:
@@ -122,7 +122,7 @@ def build(rd: Path, figdir: Path | None) -> str:
     L.append(table(["Task"] + FAMS, rows))
     L.append("")
     if figdir and (figdir / "lofo_video_auc.png").is_file():
-        L.append("![Leave-one-family-out contribution per task and model.](figures/combination/lofo_video_auc.png)\n")
+        L.append("![Leave-one-family-out contribution per task and model.](figures/combination_cv/lofo_video_auc.png)\n")
 
     # transfer
     tr = s[(s["fset"] == "all") & (s["model"] == "lr")]
@@ -137,7 +137,7 @@ def build(rd: Path, figdir: Path | None) -> str:
     L.append(table(["Model"] + [f"test {m}" for m in METHODS], rows))
     L.append("")
     if figdir and (figdir / "transfer_lr.png").is_file():
-        L.append("![Cross-method transfer matrix (LR).](figures/combination/transfer_lr.png)\n")
+        L.append("![Cross-method transfer matrix (LR).](figures/combination_cv/transfer_lr.png)\n")
 
     # single best
     rows = []
@@ -188,7 +188,7 @@ def build(rd: Path, figdir: Path | None) -> str:
         L.append(table(["Task", "Top 5 features"], rows))
         L.append("")
     if figdir and (figdir / "importance_family.png").is_file():
-        L.append("![Grouped permutation importance of each family (held-out crops).](figures/combination/importance_family.png)\n")
+        L.append("![Grouped permutation importance of each family (held-out crops).](figures/combination_cv/importance_family.png)\n")
 
     # automatic summary sentences (numbers only; interpretation is written in the discussion paragraph)
     L.append("Summary of the numbers:\n")
@@ -199,8 +199,8 @@ def build(rd: Path, figdir: Path | None) -> str:
         n = nul(t, "lr", "video_auc")
         nn = "" if n is None else f"; null 95th percentile {n['null_q95']:.2f}"
         L.append(f"- {TNAME[t]}: best single feature {c:.2f}, four families LR {a:.2f} / GBM {b:.2f} (video AUC){nn}.")
-    L.append("\n<!-- DISCUSSION: written after inspecting the run (see reports/part2_combination_discussion.md) -->\n")
-    disc = R / "part2_combination_discussion.md"
+    L.append("\n<!-- DISCUSSION: written after inspecting the run (see reports/part2_combination_cv_discussion.md) -->\n")
+    disc = R / "part2_combination_cv_discussion.md"
     if disc.is_file():
         L.append(disc.read_text())
     return "\n".join(L) + "\n"
@@ -210,12 +210,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--figures")
-    ap.add_argument("--out", default=str(R / "part2_combination.md"), help="markdown to write (figures go next to it)")
+    ap.add_argument("--out", default=str(R / "part2_combination_cv.md"), help="markdown to write (figures go next to it)")
     a = ap.parse_args()
     out = Path(a.out)
     figdir = Path(a.figures) if a.figures else None
     if figdir and figdir.is_dir():
-        dst = out.parent / "figures" / "combination"
+        dst = out.parent / "figures" / "combination_cv"
         dst.mkdir(parents=True, exist_ok=True)
         for f in ("auc_overview_video_auc.png", "auc_overview_frame_auc.png", "lofo_video_auc.png", "transfer_lr.png",
                   "importance_family.png", "null_video_auc.png", "auc_kinds_lr.png"):

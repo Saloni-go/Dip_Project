@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """Feature-combination study: logistic regression and gradient boosting on the existing crop features.
 
-    python scripts/combination.py run  --config configs/combination.yaml            # CV + null + plots
-    python scripts/combination.py run  --config configs/combination.yaml --no-null  # skip the permutation null
-    python scripts/combination.py plot --config configs/combination.yaml            # figures from saved results
+    python scripts/combination_cv.py run  --config configs/combination_cv.yaml            # CV + null + plots
+    python scripts/combination_cv.py run  --config configs/combination_cv.yaml --no-null  # skip the permutation null
+    python scripts/combination_cv.py plot --config configs/combination_cv.yaml            # figures from saved results
 Inputs : <inputs_dir>/{wavelet,spatial,colour,resampling}/features.parquet. Outputs: <out_dir>/runs/<run_name>/.
 """
 from __future__ import annotations
@@ -17,8 +17,8 @@ import yaml
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
-from ffpp_dip.combination.pipeline import run, run_dir  # noqa: E402
-from ffpp_dip.combination.plots import run_plots  # noqa: E402
+from ffpp_dip.combination_cv.pipeline import run, run_dir  # noqa: E402
+from ffpp_dip.combination_cv.plots import run_plots  # noqa: E402
 from ffpp_dip.config import resolve_path  # noqa: E402
 from ffpp_dip.utils.logs import setup_logging  # noqa: E402
 
@@ -26,7 +26,7 @@ from ffpp_dip.utils.logs import setup_logging  # noqa: E402
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", choices=["run", "plot"])
-    ap.add_argument("--config", default="configs/combination.yaml")
+    ap.add_argument("--config", default="configs/combination_cv.yaml")
     ap.add_argument("--run-name")
     ap.add_argument("--n-jobs", type=int)
     ap.add_argument("--no-null", action="store_true")

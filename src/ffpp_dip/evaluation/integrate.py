@@ -29,13 +29,17 @@ from ..utils.io import atomic_write_df
 
 log = logging.getLogger(__name__)
 
-FAMILIES = {"wavelet": "wav_", "spatial": "sp_", "resampling": "rs_", "colour": "col_"}
+FAMILIES = {"wavelet": "wav_", "spatial": "sp_", "resampling": "rs_", "colour": "col_",
+            # temporal analysis (one row per clip): clip-mean per-frame statistics and frame-to-frame features
+            "tstatic": "ts_", "temporal": "tp_"}
 ID_COLS = ["sample_id", "video_id", "pair_video", "match_key", "target_id", "source_id", "role", "method",
            "category", "compression", "frame_index", "timestamp_s", "split"]
 PARSERS = {
     "wavelet": re.compile(r"^wav_(?P<channel>[RGB])_(?P<band>LL|LH|HL|HH)_(?P<stat>.+)$"),
     "spatial": re.compile(r"^sp_(?P<channel>[YRGB])_(?P<map>gauss|lpyr|gradmag|lapresp)(?P<level>\d+)_(?P<stat>.+)$"),
     "resampling": re.compile(r"^rs_(?P<source>native|control)_(?P<stat>.+)$"),
+    "tstatic": re.compile(r"^ts_(?P<stat>.+)$"),
+    "temporal": re.compile(r"^tp_(?P<stat>.+)$"),
     "colour": re.compile(r"^col_(?P<group>luma|chroma|rgb|cross)_(?P<channel>.+?)_(?:(?P<map>raw|hp|hpc)_)?(?P<stat>[^_].*)$"),
 }
 # measurement bookkeeping, not features (sizes, counters, indices that depend on the crop size)
@@ -48,11 +52,12 @@ def outputs_root(cfg: dict) -> Path:
 
 
 def eval_dir(cfg: dict) -> Path:
-    return outputs_root(cfg) / "evaluation"
+    return outputs_root(cfg) / cfg["evaluation"].get("dir_name", "evaluation")
 
 
 def load_branch(cfg: dict, family: str) -> pd.DataFrame | None:
-    p = outputs_root(cfg) / family / "features.parquet"
+    from ..analysis.runner import branch_dir
+    p = branch_dir(cfg, family) / "features.parquet"
     if not p.is_file():
         log.warning("integrate: %s missing - family %s skipped", p, family)
         return None

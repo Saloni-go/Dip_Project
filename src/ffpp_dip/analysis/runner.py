@@ -60,7 +60,8 @@ class Branch(Protocol):
 
 
 def branch_dir(cfg: dict, name: str) -> Path:
-    return resolve_path(cfg["outputs"]["dir"]) / name
+    """<outputs.dir>/<name>, or the directory configured in branch_dirs[name]."""
+    return resolve_path(cfg["outputs"]["dir"]) / (cfg.get("branch_dirs") or {}).get(name, name)
 
 
 def shard_files(bdir: Path, shard_id: int) -> tuple[Path, Path]:

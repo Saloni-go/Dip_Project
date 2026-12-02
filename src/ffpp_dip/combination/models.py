@@ -1,120 +1,100 @@
-"""Models fitted on a training fold only (imputation, scaling, selection and tuning included).
+"""Models and metrics for the combination analysis.
 
-* lr     median imputation + standardisation (training-fold statistics) + L2 logistic regression,
-         class_weight="balanced"; C chosen from `c_grid` by grouped inner CV on the training groups
-         (pooled inner frame AUC; ties -> smaller C = stronger regularisation).
-* gbm    HistGradientBoostingClassifier (handles missing values natively, scale-free), fixed
-         pre-specified hyperparameters (no tuning on any test data), class_weight="balanced".
-* single the best single feature: |AUC - 0.5| ranked on the TRAINING crops only, then a one-feature
-         logistic regression (its only role is to orient the feature; AUC is rank-based).
+logreg       standardised L2 logistic regression; C picked by inner CV grouped by split pair (AUC).
+             Median imputation + scaling are fitted on the whole training part, so only the C choice
+             (not the outer estimate) sees the inner test folds' scaling.
+hgb          histogram gradient boosting (captures interactions; NaN handled natively).
+best_single  the single feature with the largest |AUC - 0.5| on the training part, sign fixed there;
+             the honest version of "best single feature" (the report's 0.71 was selected on all data).
+Every model returns a score in [0, 1]; for best_single it is the training-ECDF value of the feature,
+so scores of different repeats (possibly different features) can be averaged.
 """
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass
 
 import numpy as np
 from scipy.stats import rankdata
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.linear_model import LogisticRegression
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegressionCV
+from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 
-def auc(y: np.ndarray, s: np.ndarray) -> float:
-    y = np.asarray(y).astype(bool)
-    n1, n0 = int(y.sum()), int((~y).sum())
+def auc(y, s) -> float:
+    """ROC AUC (Mann-Whitney, ties count 1/2)."""
+    y = np.asarray(y, bool)
+    n1 = int(y.sum())
+    n0 = len(y) - n1
     if n1 == 0 or n0 == 0:
         return float("nan")
-    r = rankdata(s)
+    r = rankdata(np.asarray(s, float))
     return float((r[y].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
 
 
-def column_auc(X: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """AUC of every column (NaN -> column median; all-NaN columns -> 0.5)."""
-    med = np.nanmedian(np.where(np.isfinite(X), X, np.nan), axis=0)
-    med = np.where(np.isfinite(med), med, 0.0)
-    Xi = np.where(np.isfinite(X), X, med)
-    R = rankdata(Xi, axis=0)
-    y = y.astype(bool)
-    n1, n0 = y.sum(), (~y).sum()
-    return (R[y].sum(0) - n1 * (n1 + 1) / 2) / (n1 * n0)
+def column_aucs(X: np.ndarray, y: np.ndarray) -> np.ndarray:
+    y = np.asarray(y, bool)
+    n1 = int(y.sum())
+    n0 = len(y) - n1
+    r = rankdata(X, axis=0)
+    return (r[y].sum(axis=0) - n1 * (n1 + 1) / 2) / (n1 * n0)
 
 
-class Prep:
-    """Training-fold median imputation + standardisation."""
-
-    def fit(self, X):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            self.med = np.nanmedian(np.where(np.isfinite(X), X, np.nan), axis=0)
-        self.med = np.where(np.isfinite(self.med), self.med, 0.0)
-        Xi = np.where(np.isfinite(X), X, self.med)
-        self.mu, sd = Xi.mean(0), Xi.std(0)
-        self.sd = np.where(sd > 0, sd, 1.0)
+class BestSingle:
+    def fit(self, X, y):
+        self.med_ = np.nanmedian(X, axis=0)
+        self.med_ = np.where(np.isnan(self.med_), 0.0, self.med_)
+        Xf = np.where(np.isnan(X), self.med_, X)
+        a = column_aucs(Xf, y)
+        a = np.where(np.isnan(a), 0.5, a)
+        self.j_ = int(np.argmax(np.abs(a - 0.5)))
+        self.train_auc_ = float(a[self.j_])
+        self.sign_ = 1.0 if a[self.j_] >= 0.5 else -1.0
+        self.ref_ = np.sort(Xf[:, self.j_])
         return self
 
-    def transform(self, X):
-        return (np.where(np.isfinite(X), X, self.med) - self.mu) / self.sd
+    def score(self, X):
+        x = X[:, self.j_]
+        x = np.where(np.isnan(x), self.med_[self.j_], x)
+        lo = np.searchsorted(self.ref_, x, side="left")
+        hi = np.searchsorted(self.ref_, x, side="right")
+        e = (lo + hi) / 2 / len(self.ref_)
+        return e if self.sign_ > 0 else 1.0 - e
 
 
-@dataclass
-class Fitted:
-    kind: str
-    cols: np.ndarray              # column indices into the full feature matrix
-    model: object
-    prep: Prep | None = None
-    C: float | None = None
-    inner_auc: float | None = None
-
-    def score(self, X: np.ndarray) -> np.ndarray:
-        Xs = X[:, self.cols]
-        if self.prep is not None:
-            return self.model.decision_function(self.prep.transform(Xs))
-        return self.model.predict_proba(Xs)[:, 1]
-
-    def coef(self) -> np.ndarray | None:
-        return self.model.coef_[0] if self.kind in ("lr", "single") else None
-
-
-def _lr(C, seed):
-    return LogisticRegression(C=C, class_weight="balanced", max_iter=3000, solver="lbfgs", random_state=seed)
-
-
-def _fit_lr_fixed(X, y, C, seed):
-    prep = Prep().fit(X)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", ConvergenceWarning)
-        m = _lr(C, seed).fit(prep.transform(X), y)
-    return prep, m
+def fit_model(name: str, X, y, groups, cc: dict, seed: int):
+    """Fit one model on a training part; returns (model, info)."""
+    if name == "logreg":
+        k = min(int(cc["inner_folds"]), len(set(groups)))
+        inner = list(GroupKFold(n_splits=k).split(X, y, groups))
+        clf = LogisticRegressionCV(Cs=list(cc["Cs"]), cv=inner, scoring="roc_auc", penalty="l2", solver="lbfgs",
+                                   max_iter=int(cc["max_iter"]), class_weight="balanced", n_jobs=1)
+        m = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(), clf)
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always", ConvergenceWarning)
+            m.fit(X, y)
+        conv = sum(issubclass(x.category, ConvergenceWarning) for x in w)
+        return m, {"C": float(clf.C_[0]), "convergence_warnings": int(conv)}
+    if name == "hgb":
+        m = HistGradientBoostingClassifier(**cc["hgb"], class_weight="balanced", early_stopping=False,
+                                           random_state=seed)
+        m.fit(X, y)
+        return m, {}
+    if name == "best_single":
+        m = BestSingle().fit(X, y)
+        return m, {"feature_index": m.j_, "train_auc": m.train_auc_}
+    raise ValueError(f"unknown model {name}")
 
 
-def fit_lr(X, y, cols, inner: list[tuple[np.ndarray, np.ndarray]], c_grid, seed) -> Fitted:
-    Xs = X[:, cols]
-    best, best_auc = c_grid[0], -np.inf
-    if len(c_grid) > 1 and inner:
-        for C in sorted(c_grid):
-            oof = np.full(len(y), np.nan)
-            for tr, te in inner:
-                prep, m = _fit_lr_fixed(Xs[tr], y[tr], C, seed)
-                oof[te] = m.decision_function(prep.transform(Xs[te]))
-            ok = np.isfinite(oof)
-            a = auc(y[ok], oof[ok])
-            if a > best_auc + 1e-9:
-                best, best_auc = C, a
-    prep, m = _fit_lr_fixed(Xs, y, best, seed)
-    return Fitted("lr", np.asarray(cols), m, prep, best, best_auc if np.isfinite(best_auc) else None)
+def score(m, X) -> np.ndarray:
+    if isinstance(m, BestSingle):
+        return m.score(X)
+    return m.predict_proba(X)[:, 1]
 
 
-def fit_gbm(X, y, cols, params: dict, seed) -> Fitted:
-    m = HistGradientBoostingClassifier(**params, class_weight="balanced", random_state=seed)
-    m.fit(X[:, cols], y)
-    return Fitted("gbm", np.asarray(cols), m)
-
-
-def fit_single(X, y, cols, seed) -> Fitted:
-    a = column_auc(X[:, cols], y)
-    j = int(np.argmax(np.abs(a - 0.5)))
-    prep, m = _fit_lr_fixed(X[:, [cols[j]]], y, 1.0, seed)
-    f = Fitted("single", np.asarray([cols[j]]), m, prep, 1.0)
-    f.train_auc = float(a[j])
-    return f
+def logreg_coefficients(m) -> np.ndarray:
+    """Coefficients on the standardised scale (pipeline: imputer, scaler, logreg)."""
+    return m[-1].coef_.ravel()

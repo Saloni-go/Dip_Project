@@ -153,6 +153,7 @@ DEFAULTS: dict[str, Any] = {
         "interpretation": {"alpha": 0.05, "magnitude_thresholds": [0.2, 0.5, 0.8], "min_videos": 5,
                            "ovl_high": 0.8, "attenuation_flag": 0.5, "shortlist_k": 12, "redundancy_rho": 0.9},
         "plots": {"dir": "visualizations/evaluation", "n_feature_plots": 6},
+        "dir_name": "evaluation",         # <outputs.dir>/<dir_name>/ (integrated tables + runs)
     },
     "experiments": {
         "reference_level": "c0",
@@ -165,7 +166,42 @@ DEFAULTS: dict[str, Any] = {
         "profile_k": 20, "trajectory_k": 4,
         "plots": {"dir": "visualizations/experiments"},
     },
+    "temporal": {
+        # Clips of consecutive frames (same indices in the original and its fakes), one face window per clip
+        # detected on the original (no box jitter); features in temporal/features.py.
+        "n_clips": 8, "clip_length": 8, "margin_frames": 0,
+        "inner_frac": 0.5, "band": [0.6, 0.9],   # face core and ring around the face-box edge (crop fractions)
+        "targets": None,                  # None = every target of the study's manifest; or a list of ids (pilot)
+        "box_reference": None,            # e.g. c0: one window per clip from the c0 original, reused at every level
+        "workers": "auto",
+    },
+    "combination": {
+        # Do the four families carry more information together than alone? Cross-fitted models with folds
+        # grouped by official split pair {a, b} (a_b contains b's face, so grouping by target alone would leak
+        # identities). Folds are shared across compression levels, so train-c0 -> test-c40 is also leak-free.
+        "families": ["wavelet", "spatial", "resampling", "colour"],
+        "tasks": ["Deepfakes", "Face2Face", "FaceSwap", "NeuralTextures", "any"],  # any = real vs every fake
+        "levels": None,                   # None = every compression level present
+        "n_folds": 5, "n_repeats": 3, "inner_folds": 3,
+        "Cs": [0.001, 0.01, 0.1, 1.0],    # L2 logistic regression, C chosen by inner grouped CV (AUC)
+        "max_iter": 3000,
+        "family_ablation": True,          # each family alone + all-but-one family (logistic regression)
+        "hgb_feature_sets": ["all"],      # gradient boosting (interactions) on these feature sets
+        "hgb": {"max_iter": 300, "learning_rate": 0.05, "max_leaf_nodes": 15, "min_samples_leaf": 40,
+                "l2_regularization": 1.0},
+        "mixed_training": True,           # also train on all levels pooled (feature set "all")
+        "n_null": 20, "null_level": "c0", # video-label permutations within split pairs (logreg, all features)
+        "n_bootstrap": 500,               # cluster bootstrap over split pairs for the AUC intervals
+        "top_k": 15,
+        "seed": 2026,
+        "n_jobs": "auto",                 # auto = $SLURM_CPUS_PER_TASK (1 on the login node)
+        "plots": {"dir": "visualizations/combination"},
+        "dir_name": "combination",        # <outputs.dir>/<dir_name>/
+    },
     "outputs": {"dir": "outputs/prep"},
+    # Optional per-branch output directory names under outputs.dir (e.g. {resampling: resampling_grid16}
+    # for a re-run with other settings next to the original results); every reader and writer uses them.
+    "branch_dirs": {},
     "logging": {"dir": "logs", "level": "INFO"},
 }
 
@@ -202,11 +238,23 @@ def resolve_path(path: str | Path | None, base: Path = REPO_ROOT) -> Path | None
     return base / p
 
 
+def _read_yaml(path: str | Path, depth: int = 0) -> dict:
+    """YAML with optional inheritance: a top-level `base: <path>` (relative to the repo root) is loaded
+    first and this file's values are merged over it."""
+    with open(path) as fh:
+        data = yaml.safe_load(fh) or {}
+    base = data.pop("base", None)
+    if base is not None:
+        if depth > 5:
+            raise ValueError(f"config inheritance too deep at {path}")
+        data = _merge(_read_yaml(resolve_path(base), depth + 1), data)
+    return data
+
+
 def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict:
     cfg = DEFAULTS
     if path is not None:
-        with open(path) as fh:
-            cfg = _merge(cfg, yaml.safe_load(fh) or {})
+        cfg = _merge(cfg, _read_yaml(path))
     cfg = _merge(cfg, overrides)
     validate_config(cfg)
     return cfg

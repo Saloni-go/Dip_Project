@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Assemble reports/final_report.md = front matter + Part I (pilot report, unchanged text) + Part II
 (reports/part2_main50.md, with reports/part2_compression50.md inserted at <!-- COMP50 -->) + closing
-sections (reports/final_closing.md); reports/part2_combination.md (II.13), if present, goes before
+sections (reports/final_closing.md); reports/part2_combination_cv.md (II.17), if present, goes before
 Section III. Then render reports/final_report.pdf.
 
     python reports/assemble_final.py
@@ -17,7 +17,7 @@ FRONT = """# Classical Digital Image Processing for Analysing Facial Deepfake Ar
 Final report - Part I: pilot study (10 FaceForensics++ target videos); Part II: main study (50 target videos) with compression study (c0 / c23 / c40)
 CS7.404 Digital Image Processing
 Saloni Goyal (2023115001), Nilanjana De (2023115002), Shravani K (2023115009)
-8 November 2026 - code: github.com/Saloni-go/Dip_Project
+8 November 2026, updated 2 December 2026 (Sections II.13-II.16) - code: github.com/Saloni-go/Dip_Project
 """
 
 
@@ -40,7 +40,7 @@ def main() -> int:
     extra = R / "part2_extra.md"
     part2 = part2.replace("<!-- COMP50 -->", (comp.read_text() if comp.is_file() else "") + "\n" +
                           (extra.read_text() if extra.is_file() else ""))
-    combo = R / "part2_combination.md"           # Section II.13 (classifier experiment, beyond the original scope)
+    combo = R / "part2_combination_cv.md"        # Section II.17 (classifier experiment, beyond the original scope)
     if combo.is_file() and "## III." in part2:
         part2 = part2.replace("## III.", combo.read_text() + "\n## III.", 1)
     summary = (R / "final_summary.md").read_text()

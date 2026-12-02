@@ -1,0 +1,19 @@
+# Temporal analysis on the compression study: the same 50 targets at c0, c23 and c40, identical clip indices and
+# crop windows at every level (windows detected on the c0 original, as in compression50). Results next to the
+# compression study's, which stay unchanged.
+#   STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/temporal_compression50.yaml sbatch scripts/slurm/temporal.sbatch
+base: configs/compression50.yaml
+temporal:
+  n_clips: 8
+  clip_length: 8
+  targets: null
+  box_reference: c0
+branch_dirs: {temporal: temporal_comp50, tstatic: temporal_comp50}
+evaluation:
+  dir_name: evaluation_temporal_comp50
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/compression50/evaluation_temporal}
+combination:
+  dir_name: combination_temporal_comp50
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/compression50/combination_temporal}

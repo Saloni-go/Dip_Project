@@ -1,12 +1,12 @@
-# Feature-combination study (goes beyond the original no-classifier scope; see report Section II.13).
+# Feature-combination study (goes beyond the original no-classifier scope; see report Section II.17).
 # Reads the existing main-study crop features; writes to a NEW directory (never overwrites study outputs).
-#   python scripts/combination.py run --config configs/combination.yaml        # or: sbatch scripts/slurm/combination.sbatch
+#   python scripts/combination_cv.py run --config configs/combination_cv.yaml        # or: sbatch scripts/slurm/combination_cv.sbatch
 combination:
   inputs_dir: outputs/main50                 # <inputs_dir>/{wavelet,spatial,colour,resampling}/features.parquet
   evaluation_run: main                       # <inputs_dir>/evaluation/runs/<run>/effects.csv (report statistics, for the agreement check)
-  out_dir: outputs/main50/combination
+  out_dir: outputs/main50/combination_cv
   run_name: v1
-  plots_dir: visualizations/main50/combination
+  plots_dir: visualizations/main50/combination_cv
   splits_dir: configs/ffpp_splits            # official split pairs -> CV groups
   compression: c0
   families: [wavelet, spatial, colour, resampling]

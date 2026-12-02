@@ -8,6 +8,8 @@
 #   4. on exit (success OR failure) rsyncs outputs/<study> and visualizations/ back with --update (no deletes,
 #      never overwriting newer files)
 #      and removes the job dir - finished shards of an interrupted job are kept, so re-submission resumes.
+#      If any sync fails the job dir is KEPT (node-local) and its path is printed. Optional: STORE_OUT (other
+#      destination, e.g. home when the /share1 file quota is full), OUT_ONLY (sync back one subdirectory only).
 # Transfers go over ssh to the login node ($STORE_HOST, key-based; set up 2026-11-07).
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$HOME/Dip_Project}"
@@ -42,19 +44,37 @@ if [[ "${STAGE:-1}" != "0" && ! -d /share1 ]]; then
   fi
   # Only this study's outputs (outputs.dir of $CONFIG) are staged - never the whole outputs/ tree,
   # so a job cannot write stale copies of OTHER studies back (bug found 2026-11-07).
-  OUTSUB=$(python -c "import sys,yaml; d=(yaml.safe_load(open(sys.argv[1])) or {}).get('outputs',{}).get('dir','outputs/prep'); print(d.split('outputs/',1)[1] if d.startswith('outputs/') else '')" "${CONFIG:-configs/default.yaml}")
+  # resolved with the project's loader so that inherited configs (base: ...) are handled
+  OUTSUB=$(PYTHONPATH=src python -c "import sys; from ffpp_dip.config import load_config; d=load_config(sys.argv[1])['outputs']['dir']; print(d.split('outputs/',1)[1] if d.startswith('outputs/') else '')" "${CONFIG:-configs/default.yaml}")
   [[ -n "$OUTSUB" ]] || { echo "[stage] outputs.dir of ${CONFIG:-?} is not under outputs/ - refusing to stage"; exit 5; }
   mkdir -p "$JOBDIR/outputs/$OUTSUB"
   ssh -o BatchMode=yes "$STORE_HOST" "mkdir -p $STORE/outputs/$OUTSUB"
   eval $RS "$STORE_HOST:$STORE/outputs/$OUTSUB/" "$JOBDIR/outputs/$OUTSUB/"
   echo "[stage-in] $(du -sh "$SCR/data" | cut -f1) data (cache), $(du -sh "$JOBDIR/outputs" | cut -f1) outputs in $(( $(date +%s) - t0 ))s -> DIP_STORAGE=$JOBDIR"
+  # STORE_OUT: where results go back to (default $STORE; e.g. a home directory when the /share1 file quota
+  # is full). OUT_ONLY: sync back only these space-separated subdirectories of outputs/<study>/ instead of the
+  # whole staged study.
+  STORE_OUT="${STORE_OUT:-$STORE}"
+  OUT_ONLY="${OUT_ONLY:-}"
   stage_out() {
     rc=$?
-    echo "[stage-out] exit $rc - syncing outputs/ and visualizations/ back to $STORE_HOST:$STORE"
-    # --update: never replace a file that is newer on /share1 (written meanwhile by another job)
-    eval $RS --update "$JOBDIR/outputs/$OUTSUB/" "$STORE_HOST:$STORE/outputs/$OUTSUB/" || echo "[stage-out] OUTPUT SYNC FAILED - results remain in $JOBDIR"
-    eval $RS --update "$JOBDIR/visualizations/" "$STORE_HOST:$STORE/visualizations/" || echo "[stage-out] VIS SYNC FAILED"
-    [[ "${KEEP_JOBDIR:-0}" == "1" ]] || rm -rf "$JOBDIR"
+    local ok=1 sub subs
+    read -r -a subs <<< "${OUT_ONLY:-.}"
+    echo "[stage-out] exit $rc - syncing outputs/$OUTSUB/{${subs[*]}} and visualizations/ back to $STORE_HOST:$STORE_OUT"
+    for sub in "${subs[@]}"; do
+      [[ -d "$JOBDIR/outputs/$OUTSUB/$sub" ]] || { echo "[stage-out] nothing in outputs/$OUTSUB/$sub"; continue; }
+      ssh -o BatchMode=yes "$STORE_HOST" "mkdir -p $STORE_OUT/outputs/$OUTSUB/$sub" || ok=0
+      # --update: never replace a file that is newer on the store (written meanwhile by another job)
+      eval $RS --update "$JOBDIR/outputs/$OUTSUB/$sub/" "$STORE_HOST:$STORE_OUT/outputs/$OUTSUB/$sub/" || { ok=0; echo "[stage-out] OUTPUT SYNC FAILED ($sub)"; }
+    done
+    ssh -o BatchMode=yes "$STORE_HOST" "mkdir -p $STORE_OUT/visualizations" || ok=0
+    eval $RS --update "$JOBDIR/visualizations/" "$STORE_HOST:$STORE_OUT/visualizations/" || { ok=0; echo "[stage-out] VIS SYNC FAILED"; }
+    # never delete the only copy of the results: keep the job dir whenever a sync failed
+    if [[ "$ok" == "1" && "${KEEP_JOBDIR:-0}" != "1" ]]; then
+      rm -rf "$JOBDIR"
+    else
+      echo "[stage-out] job dir KEPT on $(hostname): $JOBDIR (node-local; copy it off, then delete it)"
+    fi
     exit $rc
   }
   trap stage_out EXIT

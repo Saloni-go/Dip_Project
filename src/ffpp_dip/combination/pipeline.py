@@ -1,328 +1,353 @@
-"""Orchestration: assemble -> grouped CV (several seeds) -> permutation null -> summaries -> agreement.
+"""Combination analysis: do individually weak features become informative together, and how does that
+change with compression (within a level and across levels)?
 
-Outputs (<out_dir>/runs/<run_name>/; a new directory, refuses to overwrite unless force=True):
-  config.json, provenance.json       settings, git commit, package versions, SHA-256 of the inputs
-  assembly.json, catalog.csv         join / exclusion / constant-feature audit; feature -> family
-  leakage_audit.csv                  every (seed, fold, task) split: overlaps (all 0, else the run aborts)
-  predictions.parquet, rows.parquet  held-out scores (seed, fold, task, fset, model, row) and row identities
-  fits.csv                           per fit: C chosen, inner AUC, number of features, single-best feature
-  metrics_by_seed.csv                frame / video / paired AUCs per seed, task, fset, model, eval_set
-  metrics_summary.csv                mean and SD over seeds
-  delta_vs_single.csv                combined - single best per seed (mean, SD, share of seeds > 0)
-  lofo.csv                           leave-one-family-out: all - all_minus_<family>
-  null_by_perm.csv, null_summary.csv label-permutation null and empirical p-values
-  single_best.csv                    which feature the training folds chose, how often, train vs held-out AUC
-  importance_groups.csv              grouped permutation importance (families and sub-families)
-  coef_features.csv, coef_families.csv  LR standardised coefficients (mean over folds and seeds)
-  stats_agreement.csv, stats_agreement_features.csv  comparison with the report's statistics (effects.csv)
+Design (all leak-free with respect to identities):
+  * folds are whole split pairs, assigned once per repeat and shared by every task and level;
+  * for every repeat, fold k, training level L (c0 | c23 | c40 | mixed) and task, each model is fitted on
+    the task's rows of level L outside fold k and scores the task's rows of fold k at EVERY level, which gives
+    within-level estimates (test level = L) and cross-compression transfer (test level != L) from one fit;
+  * metrics per repeat (mean +- SD over repeats) and on repeat-averaged scores with cluster-bootstrap
+    intervals over split pairs; frame AUC, video AUC (mean score per video) and paired AUC (share of matched
+    frames in which the fake scores above its own original);
+  * permutation null: video labels shuffled within split pairs (logreg, all features, null_level);
+  * importance: standardised logreg coefficients fitted on all rows of a (task, level), summed per family.
+
+Outputs (<outputs.dir>/combination/):
+  metrics_repeats.csv   one row per repeat x train level x task x feature set x model x test level
+  metrics.csv           repeat mean / SD + bootstrap CI on the repeat-averaged scores
+  headline.csv          within-level comparison: best single feature vs families vs combined
+  predictions.parquet   repeat-averaged out-of-fold score per crop and configuration
+  null.csv, null_summary.csv, importance.csv, family_share.csv, best_single_choices.csv, models_info.csv
+  summary.json          configuration, input hashes, git state, counts, timings
 """
 from __future__ import annotations
 
 import hashlib
 import logging
-import platform
+import os
 import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from joblib import Parallel, delayed, parallel_config
-from scipy.stats import spearmanr
+from joblib import Parallel, delayed
 
-from ..config import resolve_path
+from ..analysis.runner import branch_dir
+from ..config import REPO_ROOT, resolve_path
 from ..utils.io import atomic_write_df, atomic_write_json, git_state
-from .data import FAMILY_ORDER, assemble, attach_groups, load_split_pairs, task_mask
-from .evaluate import fold_assignment, metrics_table, permute_labels, run_fold
+from .data import assign_folds, load_wide, task_masks
+from .models import auc, fit_model, logreg_coefficients, score
 
 log = logging.getLogger(__name__)
-REPO = Path(__file__).resolve().parents[3]
+
+KEYS = ["train_level", "task", "feature_set", "model", "test_level"]
 
 
-def _sha(p: Path) -> str:
+def comb_dir(cfg: dict) -> Path:
+    return resolve_path(cfg["outputs"]["dir"]) / cfg["combination"].get("dir_name", "combination")
+
+
+def n_jobs(cc: dict) -> int:
+    if cc.get("n_jobs", "auto") != "auto":
+        return int(cc["n_jobs"])
+    return max(1, int(os.environ.get("SLURM_CPUS_PER_TASK", "1")))
+
+
+def feature_sets(fam_cols: dict[str, list[str]], cc: dict) -> dict[str, list[str]]:
+    fs = {"all": [c for cols in fam_cols.values() for c in cols]}
+    if cc.get("family_ablation", True):
+        for f, cols in fam_cols.items():
+            fs[f] = cols
+        if len(fam_cols) > 1:
+            for f in fam_cols:
+                fs[f"minus_{f}"] = [c for g, cols in fam_cols.items() if g != f for c in cols]
+    return fs
+
+
+def model_specs(fs_names: list[str], families: list[str], cc: dict, mixed: bool) -> list[tuple[str, str]]:
+    if mixed:
+        allowed = ["all"]
+    else:
+        allowed = fs_names
+    specs = [("logreg", s) for s in allowed]
+    specs += [("hgb", s) for s in cc.get("hgb_feature_sets", []) if s in allowed]
+    specs += [("best_single", s) for s in ["all"] + families if s in allowed]
+    return specs
+
+
+def _fit_unit(X, y, groups, level, fold, mask, fs_idx, specs, train_level, k, cc, seed):
+    tr = mask & (fold != k)
+    if train_level != "mixed":
+        tr &= level == train_level
+    te = np.where(mask & (fold == k))[0]
+    out = []
+    if not tr.any() or len(te) == 0 or len(set(y[tr])) < 2:
+        return out
+    tri = np.where(tr)[0]
+    for mdl, fs in specs:
+        cols = fs_idx[fs]
+        t0 = time.time()
+        m, info = fit_model(mdl, X[np.ix_(tri, cols)], y[tri], groups[tri], cc, seed)
+        s = score(m, X[np.ix_(te, cols)])
+        if mdl == "best_single":
+            info["feature_index"] = int(cols[info["feature_index"]])
+        out.append({"model": mdl, "feature_set": fs, "test_rows": te, "score": s,
+                    "info": {**info, "n_train": int(len(tri)), "seconds": round(time.time() - t0, 2)}})
+    return out
+
+
+def _metrics(sub: pd.DataFrame) -> dict:
+    y = sub["y"].to_numpy()
+    v = sub.groupby("video_id", observed=True).agg(score=("score", "mean"), y=("y", "first"))
+    fk, rl = sub[sub["y"]], sub[~sub["y"]]
+    pr = fk[["match_key", "score"]].merge(rl[["match_key", "score"]], on="match_key", suffixes=("_f", "_r"))
+    win = (pr["score_f"] > pr["score_r"]) + 0.5 * (pr["score_f"] == pr["score_r"])
+    return {"auc_frame": auc(y, sub["score"]), "auc_video": auc(v["y"], v["score"]),
+            "auc_paired": float(win.mean()) if len(win) else float("nan"),
+            "n_crops": int(len(sub)), "n_fake": int(y.sum()), "n_videos": int(len(v)), "n_pairs": int(len(win)),
+            "n_groups": int(sub["group"].nunique())}
+
+
+def _boot(sub: pd.DataFrame, n_boot: int, seed: int) -> dict:
+    rng = np.random.default_rng(seed)
+    gcode, guniq = pd.factorize(sub["group"])
+    G = len(guniq)
+    y, s = sub["y"].to_numpy(), sub["score"].to_numpy()
+    rows = [np.where(gcode == i)[0] for i in range(G)]
+    v = sub.groupby("video_id", observed=True).agg(score=("score", "mean"), y=("y", "first"), group=("group", "first"))
+    vg = pd.Categorical(v["group"], categories=guniq).codes
+    vrows = [np.where(vg == i)[0] for i in range(G)]
+    fk, rl = sub[sub["y"]], sub[~sub["y"]]
+    pr = fk[["match_key", "score", "group"]].merge(rl[["match_key", "score"]], on="match_key", suffixes=("_f", "_r"))
+    win = ((pr["score_f"] > pr["score_r"]) + 0.5 * (pr["score_f"] == pr["score_r"])).to_numpy()
+    pg = pd.Categorical(pr["group"], categories=guniq).codes
+    prows = [np.where(pg == i)[0] for i in range(G)]
+    res = {"auc_frame": [], "auc_video": [], "auc_paired": []}
+    vy, vs = v["y"].to_numpy(), v["score"].to_numpy()
+    for _ in range(n_boot):
+        pick = rng.integers(0, G, G)
+        i = np.concatenate([rows[p] for p in pick])
+        j = np.concatenate([vrows[p] for p in pick])
+        q = np.concatenate([prows[p] for p in pick])
+        res["auc_frame"].append(auc(y[i], s[i]))
+        res["auc_video"].append(auc(vy[j], vs[j]))
+        res["auc_paired"].append(win[q].mean() if len(q) else np.nan)
+    out = {}
+    for k, vals in res.items():
+        a = np.asarray(vals, float)
+        out[f"{k}_lo"], out[f"{k}_hi"] = (np.nanpercentile(a, [2.5, 97.5]) if np.isfinite(a).any() else (np.nan, np.nan))
+    return out
+
+
+def _null_unit(X, y_perm, groups, rows, fold, k, cols, cc, seed):
+    tr = rows[fold[rows] != k]
+    te = rows[fold[rows] == k]
+    if len(set(y_perm[tr])) < 2 or len(te) == 0:
+        return te, np.full(len(te), np.nan)
+    m, _ = fit_model("logreg", X[np.ix_(tr, cols)], y_perm[tr], groups[tr], cc, seed)
+    return te, score(m, X[np.ix_(te, cols)])
+
+
+def _permute_videos(df: pd.DataFrame, rows: np.ndarray, y: np.ndarray, rng) -> np.ndarray:
+    """Shuffle real/fake labels between whole videos within each split pair."""
+    yp = y.copy()
+    sub = df.iloc[rows][["video_id", "group"]].assign(y=y[rows], row=rows)
+    vids = sub.drop_duplicates("video_id")
+    lab = {}
+    for _, g in vids.groupby("group"):
+        lab.update(dict(zip(g["video_id"], rng.permutation(g["y"].to_numpy()))))
+    yp[rows] = sub["video_id"].map(lab).to_numpy().astype(bool)
+    return yp
+
+
+def _importance_unit(X, y, groups, rows, cols, cc, seed):
+    m, info = fit_model("logreg", X[np.ix_(rows, cols)], y[rows], groups[rows], cc, seed)
+    return logreg_coefficients(m), info
+
+
+def _sha(path: Path) -> str:
     h = hashlib.sha256()
-    with open(p, "rb") as fh:
-        for b in iter(lambda: fh.read(1 << 20), b""):
-            h.update(b)
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
     return h.hexdigest()
 
 
-def run_dir(cc: dict) -> Path:
-    return resolve_path(cc["out_dir"]) / "runs" / cc["run_name"]
+def run(cfg: dict) -> dict:
+    cc = cfg["combination"]
+    out = comb_dir(cfg)
+    out.mkdir(parents=True, exist_ok=True)
+    t_start = time.time()
+    df, fam_cols = load_wide(cfg)
+    families = list(fam_cols)
+    fsets = feature_sets(fam_cols, cc)
+    all_cols = fsets["all"]
+    col_index = {c: i for i, c in enumerate(all_cols)}
+    fs_idx = {k: np.array([col_index[c] for c in v]) for k, v in fsets.items()}
+    X = df[all_cols].to_numpy(np.float64)
+    y = (df["role"] != "original").to_numpy()
+    groups = df["group"].to_numpy()
+    level = df["compression"].astype(str).to_numpy()
+    levels = sorted(set(level))
+    masks = task_masks(df, list(cc["tasks"]))
+    train_levels = levels + (["mixed"] if cc.get("mixed_training", True) and len(levels) > 1 else [])
+    K, R, seed = int(cc["n_folds"]), int(cc["n_repeats"]), int(cc["seed"])
+    folds = [assign_folds(groups, K, seed + r) for r in range(R)]
+    jobs = n_jobs(cc)
+    log.info("combination: %d crops, %d features (%s), %d split pairs, levels %s, tasks %s, %d folds x %d repeats, "
+             "%d workers", len(df), len(all_cols), {f: len(c) for f, c in fam_cols.items()}, len(set(groups)),
+             levels, list(masks), K, R, jobs)
 
-
-def feature_sets(catalog: pd.DataFrame, families: list[str]) -> tuple[dict, list, dict]:
-    idx = {f: np.flatnonzero(catalog["family"].to_numpy() == f) for f in families}
-    allc = np.arange(len(catalog))
-    fsets = {"single_best": allc, "all": allc, **idx}
-    specs = [("single_best", "single")]
-    for f in families:
-        fsets[f"minus_{f}"] = np.flatnonzero(catalog["family"].to_numpy() != f)
-    for name in families + ["all"] + [f"minus_{f}" for f in families]:
-        specs += [(name, "lr"), (name, "gbm")]
-    groups = dict(idx)
-    for sf, g in catalog.groupby("subfamily"):
-        if sf != "resampling":
-            groups[sf] = g.index.to_numpy()
-    return fsets, specs, groups
-
-
-def _parallel(jobs, n_jobs):
-    with parallel_config(backend="loky", inner_max_num_threads=1):
-        return Parallel(n_jobs=n_jobs)(jobs)
-
-
-def summarise(by_seed: pd.DataFrame) -> pd.DataFrame:
-    keys = ["task", "fset", "model", "eval_set"]
-    metrics = [m for m in ("frame_auc", "video_auc", "paired_auc", "paired_video_auc") if m in by_seed]
-    g = by_seed.groupby(keys)
-    out = g[metrics].agg(["mean", "std"])
-    out.columns = [f"{a}_{b}" for a, b in out.columns]
-    out["n_seeds"] = g.size()
-    out = out.join(g[["n_crops", "n_videos"]].first())
-    return out.reset_index()
-
-
-def deltas(by_seed: pd.DataFrame, ref_fset: str, ref_model: str, name: str) -> pd.DataFrame:
-    own = by_seed[by_seed["eval_set"] == np.where(by_seed["task"] == "any", "any", "matched:" + by_seed["task"])]
-    ref = own[(own["fset"] == ref_fset) & (own["model"] == ref_model)].set_index(["seed", "task"])
-    rows = []
-    for (fset, model), g in own.groupby(["fset", "model"]):
-        if (fset, model) == (ref_fset, ref_model):
-            continue
-        g = g.set_index(["seed", "task"])
-        for m in ("frame_auc", "video_auc"):
-            d = (g[m] - ref[m].reindex(g.index)).dropna()
-            for task, dt in d.groupby(level="task"):
-                rows.append({"comparison": name, "task": task, "fset": fset, "model": model, "metric": m,
-                             "delta_mean": dt.mean(), "delta_sd": dt.std(ddof=1), "share_seeds_gt0": (dt > 0).mean(),
-                             "n_seeds": len(dt)})
-    return pd.DataFrame(rows)
-
-
-def lofo(by_seed: pd.DataFrame, families: list[str]) -> pd.DataFrame:
-    own = by_seed[by_seed["eval_set"] == np.where(by_seed["task"] == "any", "any", "matched:" + by_seed["task"])]
-    rows = []
-    for model in ("lr", "gbm"):
-        a = own[(own["fset"] == "all") & (own["model"] == model)].set_index(["seed", "task"])
-        for f in families:
-            b = own[(own["fset"] == f"minus_{f}") & (own["model"] == model)].set_index(["seed", "task"])
-            alone = own[(own["fset"] == f) & (own["model"] == model)].set_index(["seed", "task"])
-            for m in ("frame_auc", "video_auc"):
-                d = (a[m] - b[m].reindex(a.index)).dropna()
-                for task, dt in d.groupby(level="task"):
-                    rows.append({"task": task, "model": model, "family": f, "metric": m,
-                                 "drop_without_mean": dt.mean(), "drop_without_sd": dt.std(ddof=1),
-                                 "alone_mean": alone[m].xs(task, level="task").mean(),
-                                 "all_mean": a[m].xs(task, level="task").mean()})
-    return pd.DataFrame(rows)
-
-
-def run(cc: dict, force: bool = False, do_null: bool = True) -> Path:
-    rd = run_dir(cc)
-    if rd.exists() and any(rd.iterdir()) and not force:
-        raise FileExistsError(f"{rd} exists - use another run_name or --force (replaces this run only)")
-    rd.mkdir(parents=True, exist_ok=True)
+    # ---- cross-fitted predictions -------------------------------------------------------------------
+    units = [(r, k, tl, t) for tl in train_levels for t in masks for r in range(R) for k in range(K)]
+    units.sort(key=lambda u: (u[2] != "mixed", u[3] != "any"))  # heaviest first
+    log.info("fitting %d units", len(units))
+    par = Parallel(n_jobs=jobs, backend="loky", return_as="generator_unordered", max_nbytes="1M")
+    calls = (delayed(lambda u, *a: (u, _fit_unit(*a)))(
+        u, X, y, groups, level, folds[u[0]], masks[u[3]], fs_idx,
+        model_specs(list(fsets), families, cc, u[2] == "mixed"), u[2], u[1], cc, seed + u[0]) for u in units)
+    pred_parts, infos = [], []
     t0 = time.time()
-    in_dir = resolve_path(cc["inputs_dir"])
-    fams = cc.get("families", FAMILY_ORDER)
-    df, catalog, asm = assemble(in_dir, fams, cc.get("exclude_patterns"), cc.get("compression"))
-    df, grp = attach_groups(df, load_split_pairs(resolve_path(cc["splits_dir"])))
-    asm["grouping"] = grp
-    import scipy
-    import sklearn
-    atomic_write_json(cc, rd / "config.json")
-    atomic_write_json({"git": git_state(REPO), "python": platform.python_version(), "numpy": np.__version__,
-                       "pandas": pd.__version__, "scipy": scipy.__version__, "sklearn": sklearn.__version__,
-                       "host": platform.node(),
-                       "inputs": {f: _sha(in_dir / f / "features.parquet") for f in fams}}, rd / "provenance.json")
-    atomic_write_json(asm, rd / "assembly.json")
-    atomic_write_df(catalog, rd / "catalog.csv")
-    log.info("assembled %d crops x %d features, %d groups", len(df), len(catalog), grp["n_groups"])
+    for n, (u, res) in enumerate(par(calls), 1):
+        r, k, tl, t = u
+        for item in res:
+            rows = item["test_rows"]
+            pred_parts.append(pd.DataFrame({"repeat": r, "train_level": tl, "task": t, "feature_set": item["feature_set"],
+                                            "model": item["model"], "row": rows, "score": item["score"]}))
+            info = {"repeat": r, "fold": k, "train_level": tl, "task": t, "feature_set": item["feature_set"],
+                    "model": item["model"], **item["info"]}
+            if "feature_index" in info:
+                info["feature"] = all_cols[info["feature_index"]]
+            infos.append(info)
+        if n % max(1, len(units) // 20) == 0 or n == len(units):
+            log.info("units %d/%d done (%.0fs)", n, len(units), time.time() - t0)
+    pred = pd.concat(pred_parts, ignore_index=True)
+    for c in ("train_level", "task", "feature_set", "model"):
+        pred[c] = pred[c].astype("category")
+    ident = df[["sample_id", "video_id", "match_key", "group", "category", "compression"]].assign(y=y)
+    ident = ident.rename(columns={"compression": "test_level"})
+    pred = pred.join(ident, on="row")
+    info_df = pd.DataFrame(infos)
+    atomic_write_df(info_df, out / "models_info.csv")
+    if (info_df["model"] == "best_single").any():
+        bs = info_df[info_df["model"] == "best_single"]
+        choice = (bs.groupby(["train_level", "task", "feature_set", "feature"], observed=True)
+                  .agg(n_folds=("fold", "size"), train_auc_mean=("train_auc", "mean")).reset_index()
+                  .sort_values(["train_level", "task", "feature_set", "n_folds"], ascending=[True, True, True, False]))
+        atomic_write_df(choice, out / "best_single_choices.csv")
 
-    feats = catalog["feature"].tolist()
-    X = df[feats].to_numpy(np.float64)
-    meta = df.drop(columns=feats)
-    atomic_write_df(meta.assign(row=np.arange(len(meta))), rd / "rows.parquet")
-    fsets, specs, fam_groups = feature_sets(catalog, fams)
-    tasks, methods, n_splits = cc["tasks"], cc["methods"], cc["n_splits"]
+    # ---- metrics per repeat ---------------------------------------------------------------------------
+    t0 = time.time()
+    rep_rows = []
+    for key, sub in pred.groupby(["repeat"] + KEYS, observed=True):
+        rep_rows.append({**dict(zip(["repeat"] + KEYS, key)), **_metrics(sub)})
+    mrep = pd.DataFrame(rep_rows)
+    atomic_write_df(mrep, out / "metrics_repeats.csv")
+    log.info("per-repeat metrics: %d rows (%.0fs)", len(mrep), time.time() - t0)
 
-    # ---- main grouped CV, several seeds
-    jobs = []
-    for seed in cc["seeds"]:
-        fo = fold_assignment(meta["group_id"], n_splits, seed)
-        for fold in range(n_splits):
-            jobs.append(delayed(run_fold)(X, meta, fsets, fam_groups, cc, seed, fold, fo, tasks, specs,
-                                          None, True, True))
-    out = _parallel(jobs, cc["n_jobs"])
-    preds = pd.concat([p for o in out for p in o["preds"]], ignore_index=True)
-    for c in ("task", "fset", "model"):
-        preds[c] = preds[c].astype("category")
-    fits = pd.DataFrame([f for o in out for f in o["fits"]])
-    imps = pd.DataFrame([i for o in out for i in o["imps"]])
-    audits = pd.DataFrame([a for o in out for a in o["audits"]])
-    atomic_write_df(preds, rd / "predictions.parquet")
-    atomic_write_df(audits, rd / "leakage_audit.csv")
-    by_seed = metrics_table(preds, meta, methods)
-    atomic_write_df(by_seed, rd / "metrics_by_seed.csv")
-    atomic_write_df(summarise(by_seed), rd / "metrics_summary.csv")
-    atomic_write_df(pd.concat([deltas(by_seed, "single_best", "single", "vs_single_best")]), rd / "delta_vs_single.csv")
-    atomic_write_df(lofo(by_seed, fams), rd / "lofo.csv")
-    atomic_write_df(imps, rd / "importance_by_fold.csv")
-    if len(imps):
-        ig = imps.groupby(["task", "model", "group"]).agg(
-            n_cols=("n_cols", "first"), drop_frame_auc_mean=("drop_frame_auc", "mean"),
-            drop_frame_auc_sd=("drop_frame_auc", "std"), drop_video_auc_mean=("drop_video_auc", "mean"),
-            drop_video_auc_sd=("drop_video_auc", "std")).reset_index()
-        ig["level"] = np.where(ig["group"].isin(fams), "family", "subfamily")
-        atomic_write_df(ig, rd / "importance_groups.csv")
-    _single_best(fits, by_seed, catalog, rd)
-    coef_f = _coefficients(fits, catalog, rd)
-    fits.drop(columns=[c for c in ("coef",) if c in fits]).to_csv(rd / "fits.csv", index=False)
-    _stats_agreement(cc, in_dir, catalog, coef_f, rd)
-    log.info("main CV done in %.0fs", time.time() - t0)
-
-    # ---- permutation null (complete procedure on permuted labels, own-task evaluation)
-    if do_null and cc["null"]["n_permutations"] > 0:
-        _null(X, meta, fsets, fam_groups, cc, by_seed, rd)
-    log.info("combination run done in %.0fs -> %s", time.time() - t0, rd)
-    return rd
-
-
-def _null(X, meta, fsets, fam_groups, cc, by_seed, rd):
-    nc = cc["null"]
-    methods, n_splits = cc["methods"], cc["n_splits"]
-    jobs, keys = [], []
-    for model in nc["models"]:
-        n_perm = nc["n_permutations"] if model != "gbm" else nc.get("gbm_permutations", nc["n_permutations"])
-        for task in cc["tasks"]:
-            rows = np.flatnonzero(task_mask(meta, task, methods))
-            for p in range(n_perm):
-                seed = 10_000 + p
-                y = permute_labels(meta, rows, seed)
-                fo = fold_assignment(meta["group_id"], n_splits, seed)
-                for fold in range(n_splits):
-                    jobs.append(delayed(run_fold)(X, meta, fsets, fam_groups, cc, seed, fold, fo, [task],
-                                                  [(nc["fset"], model)], y, False, False))
-                    keys.append((model, task, p, y))
-    out = _parallel(jobs, cc["n_jobs"])
+    # ---- repeat-averaged scores + bootstrap CIs ---------------------------------------------------------
+    avg = (pred.groupby(["train_level", "task", "feature_set", "model", "row"], observed=True)["score"].mean()
+           .reset_index().join(ident, on="row"))
+    atomic_write_df(avg.drop(columns=["row"]), out / "predictions.parquet")
+    groups_avg = list(avg.groupby(KEYS, observed=True))
+    t0 = time.time()
+    boots = Parallel(n_jobs=jobs, backend="loky")(
+        delayed(lambda key, sub, i: (key, _metrics(sub), _boot(sub, int(cc["n_bootstrap"]), seed + i)))(key, sub, i)
+        for i, (key, sub) in enumerate(groups_avg))
+    agg = mrep.groupby(KEYS, observed=True)[["auc_frame", "auc_video", "auc_paired"]].agg(["mean", "std"])
+    agg.columns = [f"{a}_{b}_rep" for a, b in agg.columns]
     rows = []
-    # group results per (model, task, permutation): pool the folds, evaluate with the permuted labels
-    by = {}
-    for (model, task, p, y), o in zip(keys, out):
-        by.setdefault((model, task, p), (y, []))[1].extend(o["preds"])
-    for (model, task, p), (y, parts) in by.items():
-        if not parts:
-            continue
-        m = metrics_table(pd.concat(parts, ignore_index=True), meta, methods, y=y, own_only=True)
-        for r in m.to_dict("records"):
-            rows.append({**r, "permutation": p})
-    null = pd.DataFrame(rows)
-    atomic_write_df(null, rd / "null_by_perm.csv")
-    own = by_seed[(by_seed["fset"] == nc["fset"]) &
-                  (by_seed["eval_set"] == np.where(by_seed["task"] == "any", "any", "matched:" + by_seed["task"]))]
-    summ = []
-    for (task, model), g in null.groupby(["task", "model"]):
-        obs = own[(own["task"] == task) & (own["model"] == model)]
-        for m in ("frame_auc", "video_auc"):
-            o = obs[m].mean()
-            v = g[m].to_numpy()
-            summ.append({"task": task, "model": model, "fset": nc["fset"], "metric": m, "observed_mean": o,
-                         "null_mean": v.mean(), "null_sd": v.std(ddof=1), "null_q95": np.quantile(v, 0.95),
-                         "null_max": v.max(), "n_permutations": len(v),
-                         "p_empirical": (1 + (v >= o).sum()) / (len(v) + 1)})
-    atomic_write_df(pd.DataFrame(summ), rd / "null_summary.csv")
+    for key, mt, bt in boots:
+        rows.append({**dict(zip(KEYS, key)), **{f"{k}_avgscore": v for k, v in mt.items() if k.startswith("auc")},
+                     **{k: v for k, v in mt.items() if k.startswith("n_")}, **bt})
+    metrics = pd.DataFrame(rows).merge(agg.reset_index(), on=KEYS, how="left")
+    metrics["within_level"] = metrics["train_level"].astype(str) == metrics["test_level"].astype(str)
+    atomic_write_df(metrics.sort_values(KEYS), out / "metrics.csv")
+    log.info("bootstrap metrics: %d configurations (%.0fs)", len(metrics), time.time() - t0)
 
+    # ---- permutation null --------------------------------------------------------------------------------
+    null_summary = pd.DataFrame()
+    nl = cc.get("null_level")
+    if int(cc.get("n_null", 0)) > 0 and nl in levels:
+        t0 = time.time()
+        rng = np.random.default_rng(seed + 999)
+        cols = fs_idx["all"]
+        perms = []
+        for t, mask in masks.items():
+            rows_t = np.where(mask & (level == nl))[0]
+            for p in range(int(cc["n_null"])):
+                perms.append((t, p, rows_t, _permute_videos(df, rows_t, y, rng)))
+        res = Parallel(n_jobs=jobs, backend="loky", max_nbytes="1M")(
+            delayed(lambda t, p, k, *a: (t, p, *_null_unit(*a)))(t, p, k, X, yp, groups, rows_t, folds[0], k, cols, cc, seed)
+            for t, p, rows_t, yp in perms for k in range(K))
+        ypd = {(t, p): yp for t, p, _, yp in perms}
+        nrows = []
+        for (t, p), parts in pd.DataFrame(res, columns=["task", "perm", "rows", "score"]).groupby(["task", "perm"]):
+            rr = np.concatenate(parts["rows"].to_list())
+            ss = np.concatenate(parts["score"].to_list())
+            yp = ypd[(t, p)][rr]
+            sub = pd.DataFrame({"y": yp, "score": ss, "video_id": df["video_id"].to_numpy()[rr]})
+            v = sub.groupby("video_id").agg(score=("score", "mean"), y=("y", "first"))
+            nrows.append({"task": t, "perm": p, "auc_frame": auc(yp, ss), "auc_video": auc(v["y"], v["score"])})
+        null = pd.DataFrame(nrows)
+        atomic_write_df(null, out / "null.csv")
+        obs = metrics[(metrics["model"] == "logreg") & (metrics["feature_set"] == "all")
+                      & (metrics["train_level"] == nl) & (metrics["test_level"] == nl)].set_index("task")
+        srows = []
+        for t, g in null.groupby("task"):
+            r = {"task": t, "level": nl, "n_null": len(g)}
+            for mcol in ("auc_frame", "auc_video"):
+                o = obs.loc[t, f"{mcol}_avgscore"] if t in obs.index else np.nan
+                r.update({f"{mcol}_observed": o, f"{mcol}_null_mean": g[mcol].mean(),
+                          f"{mcol}_null_q95": g[mcol].quantile(0.95),
+                          f"{mcol}_p": (1 + (g[mcol] >= o).sum()) / (1 + len(g))})
+            srows.append(r)
+        null_summary = pd.DataFrame(srows)
+        atomic_write_df(null_summary, out / "null_summary.csv")
+        log.info("permutation null: %d permutations x %d tasks (%.0fs)", int(cc["n_null"]), len(masks), time.time() - t0)
 
-def _single_best(fits, by_seed, catalog, rd):
-    s = fits[fits["model"] == "single"].copy()
-    if s.empty:
-        return
-    s["feature_name"] = catalog["feature"].to_numpy()[s["feature"].astype(int)]
-    s["family"] = catalog["family"].to_numpy()[s["feature"].astype(int)]
-    freq = s.groupby(["task", "feature_name", "family"]).agg(times_chosen=("fold", "size"),
-                                                             train_auc_mean=("train_auc", "mean")).reset_index()
-    freq["share_of_folds"] = freq["times_chosen"] / s.groupby("task")["fold"].size().reindex(freq["task"]).to_numpy()
-    own = by_seed[(by_seed["fset"] == "single_best") &
-                  (by_seed["eval_set"] == np.where(by_seed["task"] == "any", "any", "matched:" + by_seed["task"]))]
-    held = own.groupby("task")[["frame_auc", "video_auc"]].mean().add_prefix("heldout_").reset_index()
-    atomic_write_df(freq.merge(held, on="task").sort_values(["task", "times_chosen"], ascending=[True, False]),
-                    rd / "single_best.csv")
+    # ---- importance (standardised coefficients, all rows of a task x level) ------------------------
+    t0 = time.time()
+    fam_of = {c: f for f, cols in fam_cols.items() for c in cols}
+    imp_units = [(t, lv, np.where(mask & (level == lv))[0]) for t, mask in masks.items() for lv in levels]
+    res = Parallel(n_jobs=jobs, backend="loky", max_nbytes="1M")(
+        delayed(lambda t, lv, *a: (t, lv, *_importance_unit(*a)))(t, lv, X, y, groups, rows, fs_idx["all"], cc, seed)
+        for t, lv, rows in imp_units)
+    imp_rows = []
+    for t, lv, coef, info in res:
+        for c, w in zip(all_cols, coef):
+            imp_rows.append({"task": t, "level": lv, "feature": c, "family": fam_of[c], "coef": w, "C": info["C"]})
+    imp = pd.DataFrame(imp_rows)
+    imp["abs_coef"] = imp["coef"].abs()
+    imp["rank"] = imp.groupby(["task", "level"])["abs_coef"].rank(ascending=False, method="first").astype(int)
+    atomic_write_df(imp.sort_values(["task", "level", "rank"]), out / "importance.csv")
+    share = imp.groupby(["task", "level", "family"])["abs_coef"].sum().reset_index()
+    share["share"] = share["abs_coef"] / share.groupby(["task", "level"])["abs_coef"].transform("sum")
+    share = share.merge(pd.Series({f: len(c) for f, c in fam_cols.items()}, name="n_features"),
+                        left_on="family", right_index=True)
+    share["share_of_features"] = share["n_features"] / len(all_cols)
+    atomic_write_df(share, out / "family_share.csv")
+    log.info("importance (%.0fs)", time.time() - t0)
 
+    # ---- headline (within level) ----------------------------------------------------------------------
+    w = metrics[metrics["within_level"]]
+    lab = {("best_single", "all"): "best single feature", ("logreg", "all"): "all families (logreg)",
+           ("hgb", "all"): "all families (boosting)"}
+    lab.update({("logreg", f): f"{f} only (logreg)" for f in families})
+    head = w[[(m, f) in lab for m, f in zip(w["model"], w["feature_set"])]].copy()
+    head["config"] = [lab[(m, f)] for m, f in zip(head["model"], head["feature_set"])]
+    head = head[["task", "test_level", "config", "auc_frame_mean_rep", "auc_frame_std_rep", "auc_frame_avgscore",
+                 "auc_frame_lo", "auc_frame_hi", "auc_video_avgscore", "auc_video_lo", "auc_video_hi",
+                 "auc_paired_avgscore", "n_videos"]].rename(columns={"test_level": "level"})
+    atomic_write_df(head.sort_values(["task", "level", "auc_frame_avgscore"]), out / "headline.csv")
 
-def _coefficients(fits, catalog, rd) -> pd.DataFrame:
-    if "coef" not in fits:
-        return pd.DataFrame()
-    rows = []
-    for r in fits.dropna(subset=["coef"]).to_dict("records"):
-        if not isinstance(r["coef"], dict):
-            continue
-        for j, c in r["coef"].items():
-            rows.append({"task": r["task"], "seed": r["seed"], "fold": r["fold"], "j": int(j), "coef": c})
-    if not rows:
-        return pd.DataFrame()
-    c = pd.DataFrame(rows)
-    n_fits = c.groupby("task")[["seed", "fold"]].apply(lambda d: len(d.drop_duplicates()))
-    f = c.groupby(["task", "j"])["coef"].agg(coef_mean="mean", coef_sd="std").reset_index()
-    f["abs_coef_mean"] = c.assign(a=c["coef"].abs()).groupby(["task", "j"])["a"].mean().to_numpy()
-    f["sign_consistency"] = c.assign(p=c["coef"] > 0).groupby(["task", "j"])["p"].mean().to_numpy()
-    f["feature"] = catalog["feature"].to_numpy()[f["j"]]
-    f["family"] = catalog["family"].to_numpy()[f["j"]]
-    f["subfamily"] = catalog["subfamily"].to_numpy()[f["j"]]
-    f["n_fits"] = f["task"].map(n_fits)
-    f = f.drop(columns="j").sort_values(["task", "abs_coef_mean"], ascending=[True, False])
-    atomic_write_df(f, rd / "coef_features.csv")
-    fam = f.groupby(["task", "family"])["abs_coef_mean"].agg(["sum", "count"]).reset_index()
-    fam["share_abs_coef"] = fam["sum"] / fam.groupby("task")["sum"].transform("sum")
-    fam["mean_abs_coef_per_feature"] = fam["sum"] / fam["count"]
-    atomic_write_df(fam.rename(columns={"sum": "sum_abs_coef", "count": "n_features"}), rd / "coef_families.csv")
-    return f
-
-
-def _stats_agreement(cc, in_dir, catalog, coef_f, rd):
-    p = in_dir / "evaluation" / "runs" / str(cc.get("evaluation_run")) / "effects.csv"
-    if not p.is_file():
-        log.warning("no %s - statistics agreement skipped", p)
-        return
-    eff = pd.read_csv(p, usecols=lambda c: c in {"family", "feature", "method", "compression", "supported",
-                                                 "q_by_primary", "d_av_video", "auc_frame", "paired_auc_frame"})
-    if "compression" in eff and cc.get("compression"):
-        eff = eff[eff["compression"] == cc["compression"]]
-    eff = eff[eff["feature"].isin(set(catalog["feature"]))]
-    eff["family"] = eff["feature"].map(dict(zip(catalog["feature"], catalog["family"])))
-    fam = eff.groupby(["method", "family"]).agg(
-        n_features=("feature", "size"), n_supported=("supported", "sum"),
-        max_abs_auc_dev=("auc_frame", lambda a: np.max(np.abs(a - 0.5))))
-    sup = eff[eff["supported"].astype(bool)]
-    fam["median_abs_dav_supported"] = sup.groupby(["method", "family"])["d_av_video"].apply(lambda v: np.median(np.abs(v)))
-    fam = fam.reset_index()
-    for name in ("lofo.csv", "importance_groups.csv"):
-        if not (rd / name).is_file():
-            return
-    lo = pd.read_csv(rd / "lofo.csv")
-    lo = lo[lo["metric"] == "video_auc"].pivot_table(index=["task", "family"], columns="model",
-                                                     values=["drop_without_mean", "alone_mean"])
-    lo.columns = [f"{a}_{b}" for a, b in lo.columns]
-    ig = pd.read_csv(rd / "importance_groups.csv")
-    ig = ig[ig["level"] == "family"].pivot_table(index=["task", "group"], columns="model", values="drop_video_auc_mean")
-    ig.columns = [f"perm_importance_video_{c}" for c in ig.columns]
-    ig.index.names = ["task", "family"]
-    out = fam.rename(columns={"method": "task"}).set_index(["task", "family"]).join(lo).join(ig).reset_index()
-    if len(coef_f):
-        cf = coef_f.groupby(["task", "family"])["abs_coef_mean"].sum()
-        out = out.set_index(["task", "family"]).join((cf / cf.groupby(level="task").transform("sum")).rename(
-            "lr_share_abs_coef")).reset_index()
-    atomic_write_df(out, rd / "stats_agreement.csv")
-    rows = []
-    if len(coef_f):
-        for m, e in eff.groupby("method"):
-            c = coef_f[coef_f["task"] == m].set_index("feature")["abs_coef_mean"]
-            e = e.set_index("feature").join(c, how="inner")
-            if len(e) > 3:
-                r1 = spearmanr(e["abs_coef_mean"], e["d_av_video"].abs()).statistic
-                r2 = spearmanr(e["abs_coef_mean"], (e["auc_frame"] - 0.5).abs()).statistic
-                top = e.sort_values("abs_coef_mean", ascending=False).head(20)
-                rows.append({"task": m, "n_features": len(e), "spearman_abscoef_vs_abs_dav": r1,
-                             "spearman_abscoef_vs_abs_auc_dev": r2,
-                             "top20_coef_share_supported": float(top["supported"].astype(bool).mean()),
-                             "all_share_supported": float(e["supported"].astype(bool).mean())})
-    atomic_write_df(pd.DataFrame(rows), rd / "stats_agreement_features.csv")
+    branch_files = {f: branch_dir(cfg, f) / "features.parquet" for f in families}
+    summary = {"n_crops": len(df), "n_features": {f: len(c) for f, c in fam_cols.items()},
+               "n_split_pairs": int(len(set(groups))), "levels": levels, "train_levels": train_levels,
+               "tasks": {t: int(m.sum()) for t, m in masks.items()}, "n_units": len(units), "n_jobs": jobs,
+               "convergence_warnings": int(info_df.get("convergence_warnings", pd.Series(dtype=float)).fillna(0).sum()),
+               "inputs_sha256": {f: _sha(p) for f, p in branch_files.items()},
+               "git": git_state(REPO_ROOT), "config": cc, "seconds": round(time.time() - t_start, 1)}
+    atomic_write_json(summary, out / "summary.json")
+    log.info("combination done in %.0fs", time.time() - t_start)
+    return summary
