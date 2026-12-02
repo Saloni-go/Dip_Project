@@ -64,7 +64,7 @@ Best single feature chosen inside the training folds (training-fold AUC is optim
 
 What the models rely on, next to the statistics of II.3 (supported features per family and method):
 
-| Method | Family | Supported features (II.3) | LOFO drop (LR) | Permutation importance (LR) | Permutation importance (GBM) | Share of |LR coefficients| |
+| Method | Family | Supported features (II.3) | LOFO drop (LR) | Permutation importance (LR) | Permutation importance (GBM) | Share of abs. LR coefficients |
 |---|---|---|---|---|---|---|
 | Deepfakes | wavelet | 128 | -0.004 | +0.068 | +0.025 | 19% |
 | Deepfakes | spatial | 71 | +0.070 | +0.101 | +0.057 | 43% |

@@ -263,7 +263,7 @@ def build(r: Run, figdir: Path | None, g16: Run | None) -> str:
                  "median |d_av| of supported features; predictive (this section): (AUC_level - 0.5) / (AUC_c0 - 0.5) of "
                  "the family alone, and the same ratio for its LOFO drop and permutation importance (only where the c0 "
                  f"value is above a small floor). Agreement uses {r.cfg.get('statistics', {}).get('keep_min', 0.5)} for both:\n")
-        L.append(table(["Level", "Method", "Family", "Retained / supported at c0 (II.6)", "|d_av| ratio",
+        L.append(table(["Level", "Method", "Family", "Retained / supported at c0 (II.6)", "abs. d_av ratio",
                         "Predictive retention (alone)", "(LOFO)", "(perm.)", "Agreement"], rows))
         L.append("")
         a = r.cmp[r.cmp["family"].isin(FAMS)].groupby(["level", "agreement"]).size().unstack(fill_value=0)

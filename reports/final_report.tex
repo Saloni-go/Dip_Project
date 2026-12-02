@@ -1721,7 +1721,38 @@ Any fake (all four) & wav\_\allowbreak{}B\_\allowbreak{}LH\_\allowbreak{}p01 (wa
 
 What the models rely on, next to the statistics of II.3 (supported features per family and method):
 
-\textbar{} Method \textbar{} Family \textbar{} Supported features (II.3) \textbar{} LOFO drop (LR) \textbar{} Permutation importance (LR) \textbar{} Permutation importance (GBM) \textbar{} Share of \textbar{}LR coefficients\textbar{} \textbar{} \textbar{}---\textbar{}---\textbar{}---\textbar{}---\textbar{}---\textbar{}---\textbar{}---\textbar{} \textbar{} Deepfakes \textbar{} wavelet \textbar{} 128 \textbar{} -0.004 \textbar{} +0.068 \textbar{} +0.025 \textbar{} 19\% \textbar{} \textbar{} Deepfakes \textbar{} spatial \textbar{} 71 \textbar{} +0.070 \textbar{} +0.101 \textbar{} +0.057 \textbar{} 43\% \textbar{} \textbar{} Deepfakes \textbar{} colour \textbar{} 112 \textbar{} +0.013 \textbar{} +0.042 \textbar{} +0.023 \textbar{} 36\% \textbar{} \textbar{} Deepfakes \textbar{} resampling \textbar{} 10 \textbar{} -0.002 \textbar{} +0.004 \textbar{} -0.000 \textbar{} 1\% \textbar{} \textbar{} Face2Face \textbar{} wavelet \textbar{} 154 \textbar{} +0.010 \textbar{} -0.005 \textbar{} +0.021 \textbar{} 20\% \textbar{} \textbar{} Face2Face \textbar{} spatial \textbar{} 362 \textbar{} -0.042 \textbar{} +0.011 \textbar{} +0.055 \textbar{} 36\% \textbar{} \textbar{} Face2Face \textbar{} colour \textbar{} 172 \textbar{} +0.056 \textbar{} +0.109 \textbar{} +0.060 \textbar{} 43\% \textbar{} \textbar{} Face2Face \textbar{} resampling \textbar{} 14 \textbar{} +0.008 \textbar{} +0.017 \textbar{} +0.004 \textbar{} 1\% \textbar{} \textbar{} FaceSwap \textbar{} wavelet \textbar{} 55 \textbar{} +0.020 \textbar{} +0.079 \textbar{} +0.058 \textbar{} 22\% \textbar{} \textbar{} FaceSwap \textbar{} spatial \textbar{} 1 \textbar{} +0.032 \textbar{} +0.075 \textbar{} +0.013 \textbar{} 40\% \textbar{} \textbar{} FaceSwap \textbar{} colour \textbar{} 66 \textbar{} +0.074 \textbar{} +0.123 \textbar{} +0.090 \textbar{} 37\% \textbar{} \textbar{} FaceSwap \textbar{} resampling \textbar{} 14 \textbar{} +0.019 \textbar{} +0.021 \textbar{} +0.003 \textbar{} 1\% \textbar{} \textbar{} NeuralTextures \textbar{} wavelet \textbar{} 177 \textbar{} -0.014 \textbar{} -0.015 \textbar{} -0.003 \textbar{} 15\% \textbar{} \textbar{} NeuralTextures \textbar{} spatial \textbar{} 221 \textbar{} -0.002 \textbar{} +0.018 \textbar{} +0.035 \textbar{} 33\% \textbar{} \textbar{} NeuralTextures \textbar{} colour \textbar{} 201 \textbar{} +0.073 \textbar{} +0.166 \textbar{} +0.113 \textbar{} 49\% \textbar{} \textbar{} NeuralTextures \textbar{} resampling \textbar{} 13 \textbar{} +0.011 \textbar{} +0.019 \textbar{} -0.002 \textbar{} 3\% \textbar{}
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.10053\textwidth}>{\raggedright\arraybackslash}p{0.08042\textwidth}>{\raggedright\arraybackslash}p{0.15582\textwidth}>{\raggedright\arraybackslash}p{0.10053\textwidth}>{\raggedright\arraybackslash}p{0.16587\textwidth}>{\raggedright\arraybackslash}p{0.17090\textwidth}>{\raggedright\arraybackslash}p{0.17593\textwidth}@{}}
+\toprule
+\textbf{Method} & \textbf{Family} & \textbf{Supported features (II.3)} & \textbf{LOFO drop (LR)} & \textbf{Permutation importance (LR)} & \textbf{Permutation importance (GBM)} & \textbf{Share of abs. LR coefficients} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Method} & \textbf{Family} & \textbf{Supported features (II.3)} & \textbf{LOFO drop (LR)} & \textbf{Permutation importance (LR)} & \textbf{Permutation importance (GBM)} & \textbf{Share of abs. LR coefficients} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+Deepfakes & wavelet & 128 & -0.004 & +0.068 & +0.025 & 19\% \\
+Deepfakes & spatial & 71 & +0.070 & +0.101 & +0.057 & 43\% \\
+Deepfakes & colour & 112 & +0.013 & +0.042 & +0.023 & 36\% \\
+Deepfakes & resampling & 10 & -0.002 & +0.004 & -0.000 & 1\% \\
+Face2Face & wavelet & 154 & +0.010 & -0.005 & +0.021 & 20\% \\
+Face2Face & spatial & 362 & -0.042 & +0.011 & +0.055 & 36\% \\
+Face2Face & colour & 172 & +0.056 & +0.109 & +0.060 & 43\% \\
+Face2Face & resampling & 14 & +0.008 & +0.017 & +0.004 & 1\% \\
+FaceSwap & wavelet & 55 & +0.020 & +0.079 & +0.058 & 22\% \\
+FaceSwap & spatial & 1 & +0.032 & +0.075 & +0.013 & 40\% \\
+FaceSwap & colour & 66 & +0.074 & +0.123 & +0.090 & 37\% \\
+FaceSwap & resampling & 14 & +0.019 & +0.021 & +0.003 & 1\% \\
+NeuralTextures & wavelet & 177 & -0.014 & -0.015 & -0.003 & 15\% \\
+NeuralTextures & spatial & 221 & -0.002 & +0.018 & +0.035 & 33\% \\
+NeuralTextures & colour & 201 & +0.073 & +0.166 & +0.113 & 49\% \\
+NeuralTextures & resampling & 13 & +0.011 & +0.019 & -0.002 & 3\% \\
+\end{longtable}
+}
 
 Feature level: Spearman correlation of the mean \textbar{}standardised LR coefficient\textbar{} with the report's \textbar{}d\_\allowbreak{}av\textbar{} and \textbar{}unpaired AUC - 0.5\textbar{}, and how many of the 20 largest coefficients are 'supported' features:
 
@@ -1801,6 +1832,338 @@ NeuralTextures: best single feature 0.65, four families LR 0.90 /\allowbreak{} G
 Any fake (all four): best single feature 0.61, four families LR 0.76 /\allowbreak{} GBM 0.77 (video AUC); null 95th percentile 0.57.
 
 \end{itemize}
+
+\subsection{II.18 Compression analysis with the repeated-CV combination framework (extends II.6 and II.13)}
+
+Section II.6 measured, feature by feature, how much of each real-vs-fake difference survives H.264 compression; Section II.13 combined the families within and across levels with a first evaluation framework. Here the stricter framework of Section II.17 (same models, folds and settings) is rerun on the compression study, to ask (1) how well the combined models do at each level separately, (2) whether a model trained at one level works at another, and (3) which families keep their predictive contribution as compression gets heavier, and whether that matches the statistical signal retention of II.6. Like II.13 and II.17, this goes beyond the project's original no-classifier scope; the models measure joint information, they are not proposed detectors.
+
+Data. The existing compression-study features (no new extraction): 20,544 crops (c0 6,848, c23 6,848, c40 6,848; identical crops at every level, 0 crops missing at some level and dropped), 1,120 features (wavelet 243, spatial 479, colour 381, resampling 17) after the II.17 exclusions and 14 features constant over all levels. One feature set for all levels, so a model fitted at one level can score another. Resampling features: resampling.
+
+Evaluation. 5-fold CV grouped by official split pair (25 groups), repeated with 5 seeds (the same fold assignment as II.17 for the same seed). A held-out split pair is held out at every level at once, so a model never sees any copy (c0, c23 or c40) of a test identity; the leakage audit between the training crops and the test crops of all levels was zero for every split. For each training level (c0, c23, c40, mixed; mixed = all levels pooled) every model is fitted once per fold and scores the held-out crops at every level: test level = training level gives the within-level result, any other test level the cross-compression transfer. Models: L2 logistic regression (LR, penalty by grouped inner CV over [0.001, 0.01, 0.1]) and gradient boosting (GBM, fixed settings), on each family alone, all four, and all four minus one family; best single feature chosen inside the training folds. Values: mean over seeds (+- SD); 95\% intervals [in brackets] from 1000 cluster-bootstrap resamples of split pairs on the seed-averaged scores; label-permutation null (20 permutations per training level and task, video labels permuted within split pairs at the training level, full procedure rerun; the null models also score the other levels, which gives a null for transfer).
+
+\textbf{1. Within each level.} Held-out frame AUC (own task), training and test crops at the same level:
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.11676\textwidth}>{\raggedright\arraybackslash}p{0.05838\textwidth}>{\raggedright\arraybackslash}p{0.09022\textwidth}>{\raggedright\arraybackslash}p{0.14860\textwidth}>{\raggedright\arraybackslash}p{0.16453\textwidth}>{\raggedright\arraybackslash}p{0.09553\textwidth}>{\raggedright\arraybackslash}p{0.14860\textwidth}>{\raggedright\arraybackslash}p{0.12737\textwidth}@{}}
+\toprule
+\textbf{Task} & \textbf{Level} & \textbf{Best single} & \textbf{Best family alone (LR)} & \textbf{All four LR [95\% CI]} & \textbf{All four GBM} & \textbf{All four LR, video AUC} & \textbf{Null 95th pct. (p)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Task} & \textbf{Level} & \textbf{Best single} & \textbf{Best family alone (LR)} & \textbf{All four LR [95\% CI]} & \textbf{All four GBM} & \textbf{All four LR, video AUC} & \textbf{Null 95th pct. (p)} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+Deepfakes & c0 & 0.58 & spatial 0.76 & 0.77 +- 0.01 [0.74, 0.83] & 0.70 & 0.79 & 0.61 (p = 0.048) \\
+ & c23 & 0.59 & spatial 0.68 & 0.71 +- 0.02 [0.68, 0.78] & 0.68 & 0.73 & 0.61 (p = 0.048) \\
+ & c40 & 0.57 & spatial 0.67 & 0.71 +- 0.02 [0.69, 0.79] & 0.67 & 0.75 & 0.62 (p = 0.048) \\
+Face2Face & c0 & 0.68 & colour 0.74 & 0.77 +- 0.01 [0.72, 0.85] & 0.79 & 0.78 & 0.55 (p = 0.048) \\
+ & c23 & 0.56 & spatial 0.59 & 0.61 +- 0.02 [0.59, 0.66] & 0.62 & 0.61 & 0.53 (p = 0.048) \\
+ & c40 & 0.53 & spatial 0.59 & 0.57 +- 0.01 [0.55, 0.61] & 0.57 & 0.58 & 0.54 (p = 0.048) \\
+FaceSwap & c0 & 0.64 & colour 0.68 & 0.74 +- 0.01 [0.70, 0.81] & 0.77 & 0.77 & 0.58 (p = 0.048) \\
+ & c23 & 0.59 & spatial 0.61 & 0.65 +- 0.01 [0.63, 0.71] & 0.64 & 0.67 & 0.58 (p = 0.048) \\
+ & c40 & 0.56 & spatial 0.61 & 0.59 +- 0.01 [0.57, 0.63] & 0.59 & 0.60 & 0.59 (p = 0.190) \\
+NeuralTextures & c0 & 0.64 & colour 0.90 & 0.88 +- 0.02 [0.86, 0.94] & 0.95 & 0.90 & 0.55 (p = 0.048) \\
+ & c23 & 0.62 & colour 0.67 & 0.66 +- 0.01 [0.64, 0.72] & 0.70 & 0.67 & 0.55 (p = 0.048) \\
+ & c40 & 0.59 & spatial 0.61 & 0.62 +- 0.01 [0.60, 0.67] & 0.61 & 0.64 & 0.57 (p = 0.048) \\
+Real vs any fake & c0 & 0.60 & colour 0.76 & 0.76 +- 0.01 [0.74, 0.81] & 0.74 & 0.76 & 0.54 (p = 0.048) \\
+ & c23 & 0.61 & spatial 0.61 & 0.62 +- 0.01 [0.60, 0.67] & 0.62 & 0.63 & 0.53 (p = 0.048) \\
+ & c40 & 0.60 & spatial 0.60 & 0.60 +- 0.02 [0.57, 0.65] & 0.59 & 0.61 & 0.56 (p = 0.048) \\
+\end{longtable}
+}
+
+Gain of combining (all four LR minus best single feature, frame AUC, 95\% cluster-bootstrap interval):
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.20680\textwidth}>{\raggedright\arraybackslash}p{0.24440\textwidth}>{\raggedright\arraybackslash}p{0.24440\textwidth}>{\raggedright\arraybackslash}p{0.24440\textwidth}@{}}
+\toprule
+\textbf{Task} & \textbf{c0} & \textbf{c23} & \textbf{c40} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Task} & \textbf{c0} & \textbf{c23} & \textbf{c40} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+Deepfakes & +0.19 [+0.13, +0.24] & +0.12 [+0.07, +0.18] & +0.14 [+0.10, +0.19] \\
+Face2Face & +0.11 [+0.04, +0.18] & +0.04 [-0.00, +0.09] & +0.03 [-0.00, +0.08] \\
+FaceSwap & +0.10 [+0.04, +0.17] & +0.07 [+0.03, +0.11] & +0.03 [-0.00, +0.08] \\
+NeuralTextures & +0.21 [+0.12, +0.28] & +0.02 [-0.03, +0.08] & +0.03 [-0.00, +0.06] \\
+Real vs any fake & +0.16 [+0.13, +0.21] & +0.02 [-0.02, +0.06] & +0.01 [-0.03, +0.06] \\
+\end{longtable}
+}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=.69\textheight,keepaspectratio]{figures/compression50/compression_cv/auc_by_level_frame_auc.png}
+\caption{Within-level held-out frame AUC against compression level: each family alone (thin), best single feature (dashed), all four families (LR blue, GBM black); bars = SD over seeds; shaded = below the 95th percentile of the permutation null.}
+\end{figure}
+
+\textbf{2. Across levels.} Frame AUC of the four-family LR trained at one level and tested on the held-out split pairs at another (in brackets: the model trained at the test level itself; * = above all transfer-null values, p \textless{}= 0.05):
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.12151\textwidth}>{\raggedright\arraybackslash}p{0.13808\textwidth}>{\raggedright\arraybackslash}p{0.13808\textwidth}>{\raggedright\arraybackslash}p{0.13808\textwidth}>{\raggedright\arraybackslash}p{0.13808\textwidth}>{\raggedright\arraybackslash}p{0.13808\textwidth}>{\raggedright\arraybackslash}p{0.13808\textwidth}@{}}
+\toprule
+\textbf{Task} & \textbf{c0 -\textgreater{} c23} & \textbf{c0 -\textgreater{} c40} & \textbf{c23 -\textgreater{} c0} & \textbf{c40 -\textgreater{} c0} & \textbf{c23 -\textgreater{} c40} & \textbf{c40 -\textgreater{} c23} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Task} & \textbf{c0 -\textgreater{} c23} & \textbf{c0 -\textgreater{} c40} & \textbf{c23 -\textgreater{} c0} & \textbf{c40 -\textgreater{} c0} & \textbf{c23 -\textgreater{} c40} & \textbf{c40 -\textgreater{} c23} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+Deepfakes & 0.68* (within 0.71) & 0.66* (within 0.71) & 0.71* (within 0.77) & 0.64* (within 0.77) & 0.70* (within 0.71) & 0.68* (within 0.71) \\
+Face2Face & 0.61* (within 0.61) & 0.55* (within 0.57) & 0.65* (within 0.77) & 0.56 (within 0.77) & 0.56* (within 0.57) & 0.56 (within 0.61) \\
+FaceSwap & 0.61* (within 0.65) & 0.56* (within 0.59) & 0.64* (within 0.74) & 0.56* (within 0.74) & 0.56* (within 0.59) & 0.57* (within 0.65) \\
+NeuralTextures & 0.65* (within 0.66) & 0.57* (within 0.62) & 0.74* (within 0.88) & 0.59 (within 0.88) & 0.60* (within 0.62) & 0.61* (within 0.66) \\
+Real vs any fake & 0.60* (within 0.62) & 0.58* (within 0.60) & 0.64* (within 0.76) & 0.51 (within 0.76) & 0.57* (within 0.60) & 0.55* (within 0.62) \\
+\end{longtable}
+}
+
+Training on all three levels pooled (mixed) versus training at the test level (LR frame AUC, mixed /\allowbreak{} within; last column GBM mixed at c0 /\allowbreak{} c40):
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.21320\textwidth}>{\raggedright\arraybackslash}p{0.16474\textwidth}>{\raggedright\arraybackslash}p{0.16474\textwidth}>{\raggedright\arraybackslash}p{0.16474\textwidth}>{\raggedright\arraybackslash}p{0.23258\textwidth}@{}}
+\toprule
+\textbf{Task} & \textbf{test c0} & \textbf{test c23} & \textbf{test c40} & \textbf{GBM mixed c0 /\allowbreak{} c40} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Task} & \textbf{test c0} & \textbf{test c23} & \textbf{test c40} & \textbf{GBM mixed c0 /\allowbreak{} c40} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+Deepfakes & 0.75 /\allowbreak{} 0.77 & 0.72 /\allowbreak{} 0.71 & 0.70 /\allowbreak{} 0.71 & 0.68 /\allowbreak{} 0.67 \\
+Face2Face & 0.68 /\allowbreak{} 0.77 & 0.61 /\allowbreak{} 0.61 & 0.57 /\allowbreak{} 0.57 & 0.73 /\allowbreak{} 0.56 \\
+FaceSwap & 0.67 /\allowbreak{} 0.74 & 0.62 /\allowbreak{} 0.65 & 0.58 /\allowbreak{} 0.59 & 0.65 /\allowbreak{} 0.58 \\
+NeuralTextures & 0.82 /\allowbreak{} 0.88 & 0.67 /\allowbreak{} 0.66 & 0.61 /\allowbreak{} 0.62 & 0.83 /\allowbreak{} 0.61 \\
+Real vs any fake & 0.72 /\allowbreak{} 0.76 & 0.62 /\allowbreak{} 0.62 & 0.60 /\allowbreak{} 0.60 & 0.68 /\allowbreak{} 0.59 \\
+\end{longtable}
+}
+
+Loss from applying a model at a level it was not trained on: within-level AUC minus transfer AUC at the test level (LR, frame AUC, 95\% cluster-bootstrap interval; \textgreater{} 0 = the level's own model is better):
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.13750\textwidth}>{\raggedright\arraybackslash}p{0.16250\textwidth}>{\raggedright\arraybackslash}p{0.16250\textwidth}>{\raggedright\arraybackslash}p{0.16250\textwidth}>{\raggedright\arraybackslash}p{0.16250\textwidth}>{\raggedright\arraybackslash}p{0.16250\textwidth}@{}}
+\toprule
+\textbf{Task} & \textbf{c0 model at c40} & \textbf{c0 model at c23} & \textbf{c40 model at c0} & \textbf{mixed at c0} & \textbf{mixed at c40} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Task} & \textbf{c0 model at c40} & \textbf{c0 model at c23} & \textbf{c40 model at c0} & \textbf{mixed at c0} & \textbf{mixed at c40} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+Deepfakes & +0.07 [+0.03, +0.11] & +0.03 [+0.00, +0.07] & +0.13 [+0.08, +0.18] & +0.02 [-0.02, +0.05] & +0.02 [-0.01, +0.05] \\
+Face2Face & +0.01 [-0.01, +0.05] & +0.00 [-0.03, +0.04] & +0.21 [+0.15, +0.28] & +0.09 [+0.05, +0.13] & -0.00 [-0.02, +0.02] \\
+FaceSwap & +0.03 [-0.01, +0.07] & +0.05 [+0.02, +0.08] & +0.18 [+0.12, +0.24] & +0.07 [+0.02, +0.11] & +0.00 [-0.02, +0.03] \\
+NeuralTextures & +0.05 [+0.02, +0.09] & +0.01 [-0.01, +0.04] & +0.31 [+0.25, +0.37] & +0.06 [+0.01, +0.12] & +0.01 [-0.01, +0.03] \\
+Real vs any fake & +0.03 [-0.01, +0.08] & +0.02 [-0.01, +0.05] & +0.26 [+0.22, +0.31] & +0.04 [+0.01, +0.07] & +0.00 [-0.03, +0.04] \\
+\end{longtable}
+}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=.69\textheight,keepaspectratio]{figures/compression50/compression_cv/transfer_lr_frame_auc.png}
+\caption{Cross-compression transfer of the four-family LR: rows = training level (mixed = all levels), columns = test level (held-out split pairs); bold = within level.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=.69\textheight,keepaspectratio]{figures/compression50/compression_cv/transfer_gbm_frame_auc.png}
+\caption{The same for gradient boosting.}
+\end{figure}
+
+\textbf{3. Which families keep their contribution.} Per family and level (c0 /\allowbreak{} c23 /\allowbreak{} c40): frame AUC of the family alone (LR), leave-one-family-out drop (all four minus all but the family, LR; \textgreater{} 0 = information no other family carries) and grouped permutation importance (frame AUC lost when the family's columns are permuted jointly in held-out crops, LR and GBM):
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.13750\textwidth}>{\raggedright\arraybackslash}p{0.10000\textwidth}>{\raggedright\arraybackslash}p{0.15000\textwidth}>{\raggedright\arraybackslash}p{0.18750\textwidth}>{\raggedright\arraybackslash}p{0.18750\textwidth}>{\raggedright\arraybackslash}p{0.18750\textwidth}@{}}
+\toprule
+\textbf{Task} & \textbf{Family} & \textbf{Alone (LR)} & \textbf{LOFO drop (LR)} & \textbf{Perm. importance (LR)} & \textbf{Perm. importance (GBM)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Task} & \textbf{Family} & \textbf{Alone (LR)} & \textbf{LOFO drop (LR)} & \textbf{Perm. importance (LR)} & \textbf{Perm. importance (GBM)} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+Deepfakes & wavelet & 0.66 /\allowbreak{} 0.63 /\allowbreak{} 0.64 & +0.006 /\allowbreak{} +0.030 /\allowbreak{} +0.011 & +0.100 /\allowbreak{} +0.102 /\allowbreak{} +0.084 & +0.062 /\allowbreak{} +0.079 /\allowbreak{} +0.044 \\
+ & spatial & 0.76 /\allowbreak{} 0.68 /\allowbreak{} 0.67 & +0.066 /\allowbreak{} +0.068 /\allowbreak{} +0.064 & +0.140 /\allowbreak{} +0.113 /\allowbreak{} +0.128 & +0.097 /\allowbreak{} +0.081 /\allowbreak{} +0.094 \\
+ & colour & 0.68 /\allowbreak{} 0.60 /\allowbreak{} 0.61 & +0.011 /\allowbreak{} +0.013 /\allowbreak{} +0.039 & +0.107 /\allowbreak{} +0.082 /\allowbreak{} +0.110 & +0.043 /\allowbreak{} +0.019 /\allowbreak{} +0.024 \\
+ & resampling & 0.53 /\allowbreak{} 0.49 /\allowbreak{} 0.50 & -0.003 /\allowbreak{} +0.005 /\allowbreak{} +0.002 & +0.005 /\allowbreak{} -0.000 /\allowbreak{} -0.000 & -0.000 /\allowbreak{} -0.000 /\allowbreak{} -0.000 \\
+Face2Face & wavelet & 0.63 /\allowbreak{} 0.58 /\allowbreak{} 0.55 & +0.009 /\allowbreak{} +0.003 /\allowbreak{} -0.005 & +0.025 /\allowbreak{} +0.043 /\allowbreak{} +0.029 & +0.054 /\allowbreak{} +0.042 /\allowbreak{} +0.021 \\
+ & spatial & 0.69 /\allowbreak{} 0.59 /\allowbreak{} 0.59 & -0.025 /\allowbreak{} +0.009 /\allowbreak{} +0.013 & +0.107 /\allowbreak{} +0.085 /\allowbreak{} +0.061 & +0.101 /\allowbreak{} +0.070 /\allowbreak{} +0.042 \\
+ & colour & 0.74 /\allowbreak{} 0.55 /\allowbreak{} 0.54 & +0.056 /\allowbreak{} +0.004 /\allowbreak{} -0.013 & +0.176 /\allowbreak{} +0.045 /\allowbreak{} +0.030 & +0.152 /\allowbreak{} +0.022 /\allowbreak{} +0.018 \\
+ & resampling & 0.54 /\allowbreak{} 0.52 /\allowbreak{} 0.50 & +0.008 /\allowbreak{} +0.007 /\allowbreak{} -0.002 & +0.020 /\allowbreak{} +0.010 /\allowbreak{} +0.001 & +0.005 /\allowbreak{} +0.002 /\allowbreak{} -0.000 \\
+FaceSwap & wavelet & 0.65 /\allowbreak{} 0.61 /\allowbreak{} 0.58 & +0.014 /\allowbreak{} +0.016 /\allowbreak{} -0.002 & +0.114 /\allowbreak{} +0.085 /\allowbreak{} +0.038 & +0.102 /\allowbreak{} +0.053 /\allowbreak{} +0.024 \\
+ & spatial & 0.64 /\allowbreak{} 0.61 /\allowbreak{} 0.61 & +0.024 /\allowbreak{} +0.017 /\allowbreak{} +0.019 & +0.103 /\allowbreak{} +0.075 /\allowbreak{} +0.059 & +0.051 /\allowbreak{} +0.070 /\allowbreak{} +0.081 \\
+ & colour & 0.68 /\allowbreak{} 0.61 /\allowbreak{} 0.53 & +0.062 /\allowbreak{} +0.017 /\allowbreak{} -0.019 & +0.148 /\allowbreak{} +0.067 /\allowbreak{} +0.022 & +0.130 /\allowbreak{} +0.026 /\allowbreak{} +0.017 \\
+ & resampling & 0.55 /\allowbreak{} 0.52 /\allowbreak{} 0.51 & +0.011 /\allowbreak{} +0.000 /\allowbreak{} -0.001 & +0.019 /\allowbreak{} +0.003 /\allowbreak{} -0.002 & +0.002 /\allowbreak{} +0.000 /\allowbreak{} -0.000 \\
+NeuralTextures & wavelet & 0.65 /\allowbreak{} 0.59 /\allowbreak{} 0.59 & -0.014 /\allowbreak{} -0.010 /\allowbreak{} +0.007 & -0.000 /\allowbreak{} +0.010 /\allowbreak{} +0.032 & -0.002 /\allowbreak{} +0.026 /\allowbreak{} +0.028 \\
+ & spatial & 0.78 /\allowbreak{} 0.63 /\allowbreak{} 0.61 & -0.005 /\allowbreak{} +0.001 /\allowbreak{} +0.006 & +0.062 /\allowbreak{} +0.041 /\allowbreak{} +0.047 & +0.085 /\allowbreak{} +0.024 /\allowbreak{} +0.068 \\
+ & colour & 0.90 /\allowbreak{} 0.67 /\allowbreak{} 0.59 & +0.071 /\allowbreak{} +0.034 /\allowbreak{} -0.007 & +0.268 /\allowbreak{} +0.143 /\allowbreak{} +0.122 & +0.251 /\allowbreak{} +0.129 /\allowbreak{} +0.026 \\
+ & resampling & 0.68 /\allowbreak{} 0.52 /\allowbreak{} 0.50 & +0.010 /\allowbreak{} -0.005 /\allowbreak{} +0.002 & +0.034 /\allowbreak{} +0.001 /\allowbreak{} +0.001 & +0.020 /\allowbreak{} +0.000 /\allowbreak{} +0.000 \\
+Real vs any fake & wavelet & 0.63 /\allowbreak{} 0.60 /\allowbreak{} 0.58 & -0.008 /\allowbreak{} +0.010 /\allowbreak{} +0.006 & +0.097 /\allowbreak{} +0.063 /\allowbreak{} +0.037 & +0.044 /\allowbreak{} +0.043 /\allowbreak{} +0.040 \\
+ & spatial & 0.69 /\allowbreak{} 0.61 /\allowbreak{} 0.60 & +0.022 /\allowbreak{} +0.025 /\allowbreak{} +0.011 & +0.130 /\allowbreak{} +0.058 /\allowbreak{} +0.047 & +0.080 /\allowbreak{} +0.042 /\allowbreak{} +0.041 \\
+ & colour & 0.76 /\allowbreak{} 0.57 /\allowbreak{} 0.57 & +0.054 /\allowbreak{} +0.001 /\allowbreak{} +0.009 & +0.143 /\allowbreak{} +0.036 /\allowbreak{} +0.056 & +0.105 /\allowbreak{} +0.019 /\allowbreak{} +0.012 \\
+ & resampling & 0.53 /\allowbreak{} 0.48 /\allowbreak{} 0.51 & -0.001 /\allowbreak{} -0.002 /\allowbreak{} -0.006 & +0.000 /\allowbreak{} -0.001 /\allowbreak{} -0.002 & -0.001 /\allowbreak{} -0.000 /\allowbreak{} +0.000 \\
+\end{longtable}
+}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=.69\textheight,keepaspectratio]{figures/compression50/compression_cv/contribution_by_level.png}
+\caption{Predictive contribution of each family within each level: family alone (AUC - 0.5), leave-one-family-out drop and permutation importance (LR).}
+\end{figure}
+
+Statistical versus predictive retention, relative to c0. Statistical (II.6): c0-supported differences that are retained at the level (stable or changed values, same sign, effect \textgreater{}= half) and the ratio of median \textbar{}d\_\allowbreak{}av\textbar{} of supported features; predictive (this section): (AUC\_\allowbreak{}level - 0.5) /\allowbreak{} (AUC\_\allowbreak{}c0 - 0.5) of the family alone, and the same ratio for its LOFO drop and permutation importance (only where the c0 value is above a small floor). Agreement uses 0.5 for both:
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.05679\textwidth}>{\raggedright\arraybackslash}p{0.10326\textwidth}>{\raggedright\arraybackslash}p{0.08261\textwidth}>{\raggedright\arraybackslash}p{0.18587\textwidth}>{\raggedright\arraybackslash}p{0.10842\textwidth}>{\raggedright\arraybackslash}p{0.17554\textwidth}>{\raggedright\arraybackslash}p{0.06196\textwidth}>{\raggedright\arraybackslash}p{0.06712\textwidth}>{\raggedright\arraybackslash}p{0.10842\textwidth}@{}}
+\toprule
+\textbf{Level} & \textbf{Method} & \textbf{Family} & \textbf{Retained /\allowbreak{} supported at c0 (II.6)} & \textbf{abs. d\_\allowbreak{}av ratio} & \textbf{Predictive retention (alone)} & \textbf{(LOFO)} & \textbf{(perm.)} & \textbf{Agreement} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Level} & \textbf{Method} & \textbf{Family} & \textbf{Retained /\allowbreak{} supported at c0 (II.6)} & \textbf{abs. d\_\allowbreak{}av ratio} & \textbf{Predictive retention (alone)} & \textbf{(LOFO)} & \textbf{(perm.)} & \textbf{Agreement} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+c23 & Deepfakes & wavelet & 113 /\allowbreak{} 128 (88\%) & 1.03 & 81\% & - & 102\% & both kept \\
+ &  & spatial & 61 /\allowbreak{} 71 (86\%) & 0.95 & 71\% & 104\% & 81\% & both kept \\
+ &  & colour & 91 /\allowbreak{} 112 (81\%) & 0.89 & 56\% & 121\% & 76\% & both kept \\
+ &  & resampling & 0 /\allowbreak{} 10 (0\%) & - & -19\% & - & - & both lost \\
+ & Face2Face & wavelet & 119 /\allowbreak{} 154 (77\%) & 0.79 & 57\% & - & 172\% & both kept \\
+ &  & spatial & 353 /\allowbreak{} 362 (98\%) & 0.95 & 49\% & - & 79\% & statistics only \\
+ &  & colour & 96 /\allowbreak{} 172 (56\%) & 0.82 & 19\% & 7\% & 25\% & statistics only \\
+ &  & resampling & 1 /\allowbreak{} 14 (7\%) & 0.43 & 41\% & - & 52\% & both lost \\
+ & FaceSwap & wavelet & 7 /\allowbreak{} 55 (13\%) & 1.32 & 72\% & 111\% & 74\% & predictive only \\
+ &  & spatial & 1 /\allowbreak{} 1 (100\%) & 0.70 & 84\% & 72\% & 73\% & both kept \\
+ &  & colour & 0 /\allowbreak{} 66 (0\%) & - & 58\% & 27\% & 45\% & predictive only \\
+ &  & resampling & 0 /\allowbreak{} 14 (0\%) & 0.43 & 49\% & 1\% & 16\% & both lost \\
+ & NeuralTextures & wavelet & 151 /\allowbreak{} 177 (85\%) & 1.06 & 61\% & - & - & both kept \\
+ &  & spatial & 207 /\allowbreak{} 221 (94\%) & 0.92 & 47\% & - & 67\% & statistics only \\
+ &  & colour & 149 /\allowbreak{} 201 (74\%) & 0.46 & 43\% & 48\% & 53\% & statistics only \\
+ &  & resampling & 0 /\allowbreak{} 13 (0\%) & - & 9\% & -46\% & 2\% & both lost \\
+c40 & Deepfakes & wavelet & 78 /\allowbreak{} 128 (61\%) & 0.96 & 84\% & - & 84\% & both kept \\
+ &  & spatial & 44 /\allowbreak{} 71 (62\%) & 0.77 & 65\% & 97\% & 92\% & both kept \\
+ &  & colour & 69 /\allowbreak{} 112 (62\%) & 0.74 & 58\% & 354\% & 103\% & both kept \\
+ &  & resampling & 0 /\allowbreak{} 10 (0\%) & - & -0\% & - & - & both lost \\
+ & Face2Face & wavelet & 61 /\allowbreak{} 154 (40\%) & 0.88 & 36\% & - & 116\% & both lost \\
+ &  & spatial & 302 /\allowbreak{} 362 (83\%) & 0.89 & 48\% & - & 57\% & statistics only \\
+ &  & colour & 76 /\allowbreak{} 172 (44\%) & 1.07 & 15\% & -23\% & 17\% & both lost \\
+ &  & resampling & 1 /\allowbreak{} 14 (7\%) & 0.27 & 10\% & - & 6\% & both lost \\
+ & FaceSwap & wavelet & 0 /\allowbreak{} 55 (0\%) & - & 53\% & -12\% & 34\% & predictive only \\
+ &  & spatial & 0 /\allowbreak{} 1 (0\%) & - & 78\% & 77\% & 57\% & predictive only \\
+ &  & colour & 0 /\allowbreak{} 66 (0\%) & - & 19\% & -31\% & 15\% & both lost \\
+ &  & resampling & 0 /\allowbreak{} 14 (0\%) & - & 21\% & -11\% & -8\% & both lost \\
+ & NeuralTextures & wavelet & 110 /\allowbreak{} 177 (62\%) & 0.70 & 58\% & - & - & both kept \\
+ &  & spatial & 162 /\allowbreak{} 221 (73\%) & 0.79 & 40\% & - & 76\% & statistics only \\
+ &  & colour & 109 /\allowbreak{} 201 (54\%) & 0.52 & 22\% & -10\% & 46\% & statistics only \\
+ &  & resampling & 0 /\allowbreak{} 13 (0\%) & - & 2\% & 16\% & 2\% & both lost \\
+\end{longtable}
+}
+
+Agreement counts (method x family cells): c23: both kept 6, both lost 4, predictive only 2, statistics only 4, undefined (no c0 signal) 4; c40: both kept 4, both lost 7, predictive only 2, statistics only 3, undefined (no c0 signal) 4.
+
+Spearman correlations over method x family cells (retention: across the two notions of retention at a level; cross-section: statistics at a level against the family's predictive value at the same level; 16 cells, descriptive):
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.14795\textwidth}>{\raggedright\arraybackslash}p{0.08566\textwidth}>{\raggedright\arraybackslash}p{0.23361\textwidth}>{\raggedright\arraybackslash}p{0.22582\textwidth}>{\raggedright\arraybackslash}p{0.08566\textwidth}>{\raggedright\arraybackslash}p{0.08566\textwidth}>{\raggedright\arraybackslash}p{0.08566\textwidth}@{}}
+\toprule
+\textbf{Kind} & \textbf{Level} & \textbf{Statistic} & \textbf{Predictive} & \textbf{Cells} & \textbf{rho} & \textbf{p} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Kind} & \textbf{Level} & \textbf{Statistic} & \textbf{Predictive} & \textbf{Cells} & \textbf{rho} & \textbf{p} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+retention & c23 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}alone & 16 & +0.55 & 0.028 \\
+retention & c23 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}lofo\_\allowbreak{}lr & 9 & +0.66 & 0.053 \\
+retention & c23 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}lofo\_\allowbreak{}gbm & 10 & +0.24 & 0.511 \\
+retention & c23 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}perm\_\allowbreak{}lr & 14 & +0.69 & 0.007 \\
+retention & c23 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}perm\_\allowbreak{}gbm & 12 & +0.69 & 0.014 \\
+retention & c40 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}alone & 16 & +0.46 & 0.074 \\
+retention & c40 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}lofo\_\allowbreak{}lr & 9 & +0.53 & 0.143 \\
+retention & c40 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}lofo\_\allowbreak{}gbm & 10 & +0.20 & 0.575 \\
+retention & c40 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}perm\_\allowbreak{}lr & 14 & +0.61 & 0.020 \\
+retention & c40 & stat\_\allowbreak{}retention & pred\_\allowbreak{}retention\_\allowbreak{}perm\_\allowbreak{}gbm & 12 & +0.41 & 0.182 \\
+cross section & c0 & n\_\allowbreak{}supported & alone\_\allowbreak{}lr & 16 & +0.65 & 0.007 \\
+cross section & c0 & median\_\allowbreak{}abs\_\allowbreak{}dav\_\allowbreak{}supported & alone\_\allowbreak{}lr & 16 & -0.14 & 0.602 \\
+cross section & c0 & max\_\allowbreak{}abs\_\allowbreak{}auc\_\allowbreak{}dev & alone\_\allowbreak{}lr & 16 & +0.70 & 0.003 \\
+cross section & c0 & n\_\allowbreak{}supported & lofo\_\allowbreak{}lr & 16 & -0.23 & 0.402 \\
+cross section & c0 & n\_\allowbreak{}supported & perm\_\allowbreak{}lr & 16 & +0.28 & 0.286 \\
+cross section & c23 & n\_\allowbreak{}supported & alone\_\allowbreak{}lr & 16 & +0.41 & 0.117 \\
+cross section & c23 & median\_\allowbreak{}abs\_\allowbreak{}dav\_\allowbreak{}supported & alone\_\allowbreak{}lr & 13 & +0.39 & 0.188 \\
+cross section & c23 & max\_\allowbreak{}abs\_\allowbreak{}auc\_\allowbreak{}dev & alone\_\allowbreak{}lr & 16 & +0.85 & 0.000 \\
+cross section & c23 & n\_\allowbreak{}supported & lofo\_\allowbreak{}lr & 16 & -0.03 & 0.922 \\
+cross section & c23 & n\_\allowbreak{}supported & perm\_\allowbreak{}lr & 16 & +0.43 & 0.094 \\
+cross section & c40 & n\_\allowbreak{}supported & alone\_\allowbreak{}lr & 16 & +0.50 & 0.051 \\
+cross section & c40 & median\_\allowbreak{}abs\_\allowbreak{}dav\_\allowbreak{}supported & alone\_\allowbreak{}lr & 10 & +0.16 & 0.651 \\
+cross section & c40 & max\_\allowbreak{}abs\_\allowbreak{}auc\_\allowbreak{}dev & alone\_\allowbreak{}lr & 16 & +0.82 & 0.000 \\
+cross section & c40 & n\_\allowbreak{}supported & lofo\_\allowbreak{}lr & 16 & +0.09 & 0.734 \\
+cross section & c40 & n\_\allowbreak{}supported & perm\_\allowbreak{}lr & 16 & +0.51 & 0.041 \\
+\end{longtable}
+}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=.69\textheight,keepaspectratio]{figures/compression50/compression_cv/retention_scatter.png}
+\caption{Statistical retention (share of c0-supported differences retained, II.6) against predictive retention of the family alone, per method (marker) and family (colour).}
+\end{figure}
+
+Summary of the numbers:
+
+\begin{itemize}
+
+\item
+
+Deepfakes: four families LR 0.77 /\allowbreak{} 0.71 /\allowbreak{} 0.71 vs best single 0.58 /\allowbreak{} 0.59 /\allowbreak{} 0.57 (c0 /\allowbreak{} c23 /\allowbreak{} c40); c0 model at c40 0.66, c40 model at c0 0.64, mixed at c0 /\allowbreak{} c40 0.75 /\allowbreak{} 0.70.
+
+\item
+
+Face2Face: four families LR 0.77 /\allowbreak{} 0.61 /\allowbreak{} 0.57 vs best single 0.68 /\allowbreak{} 0.56 /\allowbreak{} 0.53 (c0 /\allowbreak{} c23 /\allowbreak{} c40); c0 model at c40 0.55, c40 model at c0 0.56, mixed at c0 /\allowbreak{} c40 0.68 /\allowbreak{} 0.57.
+
+\item
+
+FaceSwap: four families LR 0.74 /\allowbreak{} 0.65 /\allowbreak{} 0.59 vs best single 0.64 /\allowbreak{} 0.59 /\allowbreak{} 0.56 (c0 /\allowbreak{} c23 /\allowbreak{} c40); c0 model at c40 0.56, c40 model at c0 0.56, mixed at c0 /\allowbreak{} c40 0.67 /\allowbreak{} 0.58.
+
+\item
+
+NeuralTextures: four families LR 0.88 /\allowbreak{} 0.66 /\allowbreak{} 0.62 vs best single 0.64 /\allowbreak{} 0.62 /\allowbreak{} 0.59 (c0 /\allowbreak{} c23 /\allowbreak{} c40); c0 model at c40 0.57, c40 model at c0 0.59, mixed at c0 /\allowbreak{} c40 0.82 /\allowbreak{} 0.61.
+
+\item
+
+Real vs any fake: four families LR 0.76 /\allowbreak{} 0.62 /\allowbreak{} 0.60 vs best single 0.60 /\allowbreak{} 0.61 /\allowbreak{} 0.60 (c0 /\allowbreak{} c23 /\allowbreak{} c40); c0 model at c40 0.58, c40 model at c0 0.51, mixed at c0 /\allowbreak{} c40 0.72 /\allowbreak{} 0.60.
+
+\end{itemize}
+
+\textless{}!-- DISCUSSION: written after inspecting the run (see reports/\allowbreak{}part2\_\allowbreak{}compression\_\allowbreak{}cv\_\allowbreak{}discussion.md) --\textgreater{}
 
 \subsection{II.19 Cross-dataset validation: Google/\allowbreak{}Jigsaw DeepFakeDetection}
 

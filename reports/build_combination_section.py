@@ -170,14 +170,14 @@ def build(rd: Path, figdir: Path | None) -> str:
                              f"{d.get('lr_share_abs_coef', np.nan):.0%}" if pd.notna(d.get("lr_share_abs_coef")) else "-"])
         L.append("What the models rely on, next to the statistics of II.3 (supported features per family and method):\n")
         L.append(table(["Method", "Family", "Supported features (II.3)", "LOFO drop (LR)", "Permutation importance (LR)",
-                        "Permutation importance (GBM)", "Share of |LR coefficients|"], rows))
+                        "Permutation importance (GBM)", "Share of abs. LR coefficients"], rows))
         L.append("")
     if len(agf):
         rows = [[r["task"], f"{r['spearman_abscoef_vs_abs_dav']:.2f}", f"{r['spearman_abscoef_vs_abs_auc_dev']:.2f}",
                  f"{r['top20_coef_share_supported']:.0%}", f"{r['all_share_supported']:.0%}"] for r in agf.to_dict("records")]
         L.append("Feature level: Spearman correlation of the mean |standardised LR coefficient| with the report's |d_av| "
                  "and |unpaired AUC - 0.5|, and how many of the 20 largest coefficients are 'supported' features:\n")
-        L.append(table(["Method", "rho(|coef|, |d_av|)", "rho(|coef|, |AUC-0.5|)", "Top-20 supported", "All supported"], rows))
+        L.append(table(["Method", "rho(abs. coef., abs. d_av)", "rho(abs. coef., abs. AUC deviation)", "Top-20 supported", "All supported"], rows))
         L.append("")
     if len(cf):
         rows = []
