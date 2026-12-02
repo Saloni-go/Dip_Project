@@ -158,6 +158,18 @@ yet been run against the authors' implementation; a numerical comparison on thei
    likewise reports low detectability for anti-aliased downsampling (Tab. V-VI), so this control is
    weak by construction and is reported, not used as a pass/fail gate.
 
+5. **H.264 macroblock grid (fix added 2026-12-02; original results kept).** The kN/8 rule removes the
+   8x8 grid but not the 16x16 H.264 macroblock grid: on main50 c0, 80-84% of the detections on real,
+   Deepfakes and Face2Face crops (63% FaceSwap) had d* within 1 px of an odd multiple of N/16, where
+   about 5% would be expected by chance; NeuralTextures detections fall there at chance level. The fix
+   is `jpeg_block: 16`: all k N/16 (k = 1..15) are excluded from the local-maximum windows and
+   post-suppressed by +-3, the same rule as for kN/8 - and the grid the authors' reference code
+   excludes (multiples of N/16). Cost: with +-3 around 15 positions roughly a third of the distances of a
+   ~300 px crop can no longer be tested, so genuine resampling at those distances is lost as well.
+   Run as a separate setting (`configs/{main50,compression50}_grid16.yaml`, `scripts/slurm/grid16_fix.sbatch`,
+   outputs in `resampling_grid16/`, `evaluation_grid16/`, `combination_grid16/`); before/after comparison:
+   `scripts/grid16_comparison.py`; results in the final report, Section II.14.
+
 ## 5. Reference-implementation check (run 2026-11-08, SLURM job 64307)
 
 Authors' code (li-yanhao/ird @ 26c4a21, env `ird-ref`) vs ours on baboon / baboon_666 / pashmina /

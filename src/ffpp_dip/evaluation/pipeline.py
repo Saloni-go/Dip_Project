@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..analysis.runner import branch_dir
 from ..config import REPO_ROOT
 from ..utils.io import atomic_write_df, atomic_write_json, git_state
 from .descriptive import descriptive_table
@@ -56,7 +57,7 @@ def _sha256(path: Path, chunk: int = 1 << 20) -> str:
 def provenance(cfg: dict) -> dict:
     inputs = {}
     for fam in cfg["evaluation"]["families"]:
-        p = outputs_root(cfg) / fam / "features.parquet"
+        p = branch_dir(cfg, fam) / "features.parquet"
         if p.is_file():
             inputs[fam] = {"path": str(p), "sha256": _sha256(p), "bytes": p.stat().st_size}
     versions = {}

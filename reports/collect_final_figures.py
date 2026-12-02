@@ -20,8 +20,18 @@ FIGS = {
     "compression50/stability_colour.png": "compression50/experiments/compression/stability_colour.png",
     "compression50/ccc_vs_retention.png": "compression50/experiments/compression/ccc_vs_retention.png",
     "compression50/frame_types.png": "compression50/experiments/decoding/frame_types.png",
+    "compression50/combination_featuresets.png": "compression50/combination/featuresets_auc_frame.png",
+    "compression50/combination_transfer.png": "compression50/combination/transfer_logreg_auc_frame.png",
+    "compression50/combination_vs_compression.png": "compression50/combination/vs_compression_auc_frame.png",
 }
-for name, src in FIGS.items():
+# Section II.14 (H.264 grid fix): comparison figures written by scripts/grid16_comparison.py to the home
+# directory on ADA (the fix's outputs are there because /share1 was near its file quota).
+H = Path.home() / "dip_ffpp_results" / "comparison"
+EXTRA = {"main50/grid16_d_ratio.png": H / "main50" / "d_ratio.png",
+         "compression50/grid16_rates.png": H / "compression50" / "rates.png",
+         # Section II.16 (temporal analysis), written by scripts/temporal_summary.py
+         "compression50/temporal_key_effects.png": H.parent / "temporal_summary" / "compression50" / "key_effects.png"}
+for name, src in list(FIGS.items()) + list(EXTRA.items()):
     p = V / src
     if not p.is_file():
         print(f"missing (skipped): {src}")

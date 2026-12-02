@@ -1,0 +1,17 @@
+# Temporal analysis, main study: all 50 target videos (c0), 8 clips x 8 consecutive frames per video, one face
+# window per clip. Same usable pairs as main50; results next to the main study's, which stay unchanged.
+#   STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/temporal50.yaml sbatch scripts/slurm/temporal.sbatch
+base: configs/main50.yaml
+temporal:
+  n_clips: 8
+  clip_length: 8
+  targets: null
+branch_dirs: {temporal: temporal50, tstatic: temporal50}
+evaluation:
+  dir_name: evaluation_temporal50
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/main50/evaluation_temporal50}
+combination:
+  dir_name: combination_temporal50
+  families: [tstatic, temporal]
+  plots: {dir: visualizations/main50/combination_temporal50}

@@ -1,0 +1,14 @@
+# Fix of the resampling branch for H.264 video (report Section II.14) on the compression study: k N/16
+# suppression at every level. Everything else is compression50; the original results stay unchanged.
+#   STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/compression50_grid16.yaml sbatch scripts/slurm/grid16_fix.sbatch
+base: configs/compression50.yaml
+resampling:
+  jpeg_block: 16
+  plots: {dir: visualizations/compression50/resampling_grid16}
+branch_dirs: {resampling: resampling_grid16}
+evaluation:
+  dir_name: evaluation_grid16
+  plots: {dir: visualizations/compression50/evaluation_grid16}
+combination:
+  dir_name: combination_grid16
+  plots: {dir: visualizations/compression50/combination_grid16}

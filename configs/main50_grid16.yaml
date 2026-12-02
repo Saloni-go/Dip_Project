@@ -1,0 +1,12 @@
+# Fix of the resampling branch for H.264 video (report Section II.14): suppress the 16 x 16 macroblock-grid
+# distances k N/16 (k = 1..15) instead of only the JPEG 8 x 8 distances k N/8. Everything else is main50.
+# Results go NEXT TO the original ones (resampling_grid16/, evaluation_grid16/), which stay unchanged.
+#   STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/main50_grid16.yaml sbatch scripts/slurm/grid16_fix.sbatch
+base: configs/main50.yaml
+resampling:
+  jpeg_block: 16                # was 8: k N/16 excluded from the local-maximum windows, +-3 post-suppression
+  plots: {dir: visualizations/main50/resampling_grid16}
+branch_dirs: {resampling: resampling_grid16}
+evaluation:
+  dir_name: evaluation_grid16
+  plots: {dir: visualizations/main50/evaluation_grid16}

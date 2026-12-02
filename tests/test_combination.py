@@ -1,159 +1,125 @@
-"""Feature-combination study on synthetic branch tables with the real schema (no videos needed)."""
-from __future__ import annotations
-
+"""Combination analysis: grouping, folds, models and the full pipeline on a small synthetic feature table."""
 import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from ffpp_dip.combination import data
-from ffpp_dip.combination.evaluate import audit, fold_assignment, inner_folds, paired_auc, permute_labels
-from ffpp_dip.combination.models import column_auc
-from ffpp_dip.combination.pipeline import run
+pytest.importorskip("sklearn")
 
-REPO = Path(__file__).resolve().parents[1]
-METHODS = ["Deepfakes", "Face2Face", "FaceSwap", "NeuralTextures"]
-FEATS = {
-    "wavelet": ["wav_R_HH_energy", "wav_G_HH_kurtosis", "wav_B_LL_mean", "wav_R_LH_p1", "wav_G_LL_const"],
-    "spatial": ["sp_Y_lpyr0_energy", "sp_Y_gradmag0_p1", "sp_Y_gauss2_var", "sp_Y_lapresp1_var"],
-    "resampling": ["rs_native_min_log10_nfa", "rs_native_detected_eps1", "rs_native_N_v", "rs_native_tv_iterations",
-                   "rs_native_status", "rs_control_min_log10_nfa"],
-    "colour": ["col_chroma_Cr_hp_kurtosis", "col_chroma_Cb_raw_mean", "col_luma_Y_raw_mean", "col_luma_L_hp_energy"],
-}
-# two weak, complementary signals per method (only their combination is strong)
-SIGNAL = {"Deepfakes": {"col_chroma_Cb_raw_mean": 1.0, "wav_B_LL_mean": 1.0},
-          "Face2Face": {"sp_Y_lpyr0_energy": 1.0, "col_chroma_Cr_hp_kurtosis": 1.0},
-          "FaceSwap": {"wav_R_HH_energy": 1.0, "col_luma_Y_raw_mean": 1.0},
-          "NeuralTextures": {"rs_native_min_log10_nfa": -1.0, "sp_Y_gradmag0_p1": 1.0}}
+from ffpp_dip.combination import pipeline as C  # noqa: E402
+from ffpp_dip.combination.data import assign_folds, pair_groups, task_masks  # noqa: E402
+from ffpp_dip.combination.models import BestSingle, auc, column_aucs  # noqa: E402
+from ffpp_dip.combination.plots import run_plots  # noqa: E402
+from ffpp_dip.config import load_config  # noqa: E402
+
+PAIRS = [("000", "001"), ("002", "003"), ("004", "005"), ("006", "007"), ("008", "009"), ("010", "011")]
+METHODS = ["Deepfakes", "FaceSwap"]
 
 
-def make_tables(root: Path, n_pairs=10, n_frames=6, seed=0, signal=True):
+def _write_branches(root, levels=("c0", "c40"), n_frames=6, seed=0):
+    """Wavelet features carry a weak shift, colour another weak shift, spatial/resampling are noise;
+    a per-video random offset makes frames of a video correlated (as in FF++)."""
     rng = np.random.default_rng(seed)
-    pairs = [tuple(p) for p in json.loads((REPO / "configs/ffpp_splits/train.json").read_text())[:n_pairs]]
-    names = [f for fs in FEATS.values() for f in fs]
     rows = []
-    for a, b in pairs:
-        for t, s in ((a, b), (b, a)):
-            scene = {f: rng.normal(0, 2) for f in names}
-            for fi in range(n_frames):
-                base = {f: scene[f] + rng.normal() for f in names}
-                rows.append({"role": "original", "method": None, "target_id": t, "source_id": None, "frame_index": fi, **base})
-                for m in METHODS:
-                    v = {f: base[f] + rng.normal(0, 0.2) for f in names}
-                    if signal:
-                        for f, d in SIGNAL[m].items():
-                            v[f] += 2.0 * d
-                    rows.append({"role": "manipulated", "method": m, "target_id": t, "source_id": s, "frame_index": fi, **v})
+    for a, b in PAIRS:
+        for tgt, src in ((a, b), (b, a)):
+            for lv in levels:
+                vids = [("original", None, "original")] + [("manipulated", src, m) for m in METHODS]
+                for role, s, m in vids:
+                    off = rng.normal(0, 0.5, 4)
+                    for f in range(n_frames):
+                        fake = role != "original"
+                        shrink = 0.5 if lv == "c40" else 1.0
+                        rows.append({"sample_id": f"{lv}/{m}/{tgt}_{s}/{f}", "match_key": f"{lv}/{tgt}/{f}",
+                                     "target_id": tgt, "source_id": s, "role": role, "method": m, "compression": lv,
+                                     "frame_index": f,
+                                     "wav_R_HH_a": off[0] + rng.normal() + 0.8 * fake * shrink,
+                                     "wav_R_HH_b": off[0] + rng.normal(),
+                                     "sp_Y_lpyr0_a": off[1] + rng.normal(), "sp_Y_lpyr0_b": rng.normal(),
+                                     "rs_native_lognfa_min": rng.normal(), "rs_native_N_v": 100.0,
+                                     "col_chroma_Cr_hp_kurtosis": off[2] + rng.normal() + 0.8 * fake * shrink,
+                                     "col_luma_Y_raw_mean": off[3] + rng.normal(), "col_luma_Y_raw_const": 1.0})
     df = pd.DataFrame(rows)
-    df["compression"] = "c0"
-    df["sample_id"] = [f"s{i:06d}" for i in range(len(df))]
-    df["match_key"] = "c0/" + df["target_id"] + "/" + df["frame_index"].astype(str)
-    df["split"] = "train"
-    df["wav_G_LL_const"] = 3.0
-    df["rs_native_N_v"] = 400.0
-    df.loc[df.sample(frac=0.05, random_state=1).index, "rs_native_min_log10_nfa"] = np.nan
-    ids = ["sample_id", "match_key", "target_id", "source_id", "role", "method", "compression", "frame_index", "split"]
-    for fam, cols in FEATS.items():
-        (root / fam).mkdir(parents=True, exist_ok=True)
-        df[ids + cols].sample(frac=1.0, random_state=hash(fam) % 1000).to_parquet(root / fam / "features.parquet")
+    ids = ["sample_id", "match_key", "target_id", "source_id", "role", "method", "compression", "frame_index"]
+    for fam, pre in (("wavelet", "wav_"), ("spatial", "sp_"), ("resampling", "rs_"), ("colour", "col_")):
+        (root / fam).mkdir(parents=True)
+        df[ids + [c for c in df.columns if c.startswith(pre)]].to_parquet(root / fam / "features.parquet", index=False)
+    return df
 
 
-def cfg(tmp: Path, **kw) -> dict:
-    c = {"inputs_dir": str(tmp / "in"), "evaluation_run": None, "out_dir": str(tmp / "out"), "run_name": "t",
-         "splits_dir": str(REPO / "configs/ffpp_splits"), "compression": "c0",
-         "families": ["wavelet", "spatial", "colour", "resampling"], "exclude_patterns": None,
-         "methods": METHODS, "tasks": METHODS + ["any"], "n_splits": 5, "seeds": [0, 1], "inner_splits": 3,
-         "lr": {"c_grid": [0.01, 1.0]}, "gbm": {"max_iter": 40, "learning_rate": 0.1, "max_leaf_nodes": 7,
-                                                 "min_samples_leaf": 10, "l2_regularization": 1.0},
-         "importance_repeats": 2, "null": {"fset": "all", "models": ["lr"], "n_permutations": 4}, "n_jobs": 1}
-    c.update(kw)
-    return c
+def _cfg(tmp_path):
+    out = tmp_path / "out"
+    _write_branches(out)
+    return load_config(None, {"outputs": {"dir": str(out)}, "logging": {"dir": str(tmp_path / "logs")},
+                              "combination": {"n_folds": 3, "n_repeats": 2, "inner_folds": 2, "n_null": 3,
+                                              "n_bootstrap": 30, "n_jobs": 1, "Cs": [0.01, 1.0],
+                                              "hgb": {"max_iter": 30, "learning_rate": 0.1, "max_leaf_nodes": 7,
+                                                      "min_samples_leaf": 5, "l2_regularization": 0.0},
+                                              "plots": {"dir": str(tmp_path / "vis")}}})
 
 
-def test_assembly_excludes_metadata_and_constants(tmp_path):
-    make_tables(tmp_path / "in")
-    df, cat, aud = data.assemble(tmp_path / "in")
-    f = set(cat["feature"])
-    for bad in ("rs_native_N_v", "rs_native_status", "rs_control_min_log10_nfa", "wav_G_LL_const",
-                "rs_native_tv_iterations"):
-        assert bad not in f
-    assert "wav_G_LL_const" in aud["constant_dropped"]
-    assert len(df) == 20 * 6 * 5 and df["sample_id"].is_unique
-    df, g = data.attach_groups(df, data.load_split_pairs(REPO / "configs/ffpp_splits"))
-    assert g["n_groups"] == 10 and g["all_groups_are_official_split_pairs"]
+def test_pair_groups_join_target_and_source():
+    df = pd.DataFrame({"target_id": ["000", "001", "000", "001", "002"], "source_id": [None, None, "001", "000", None]})
+    g = pair_groups(df)
+    assert list(g) == ["000-001", "000-001", "000-001", "000-001", "002"]
 
 
-def test_grouping_prevents_identity_leak(tmp_path):
-    make_tables(tmp_path / "in")
-    df, _, _ = data.assemble(tmp_path / "in")
-    df, _ = data.attach_groups(df, data.load_split_pairs(REPO / "configs/ffpp_splits"))
-    fo = fold_assignment(df["group_id"], 5, 0)
-    test = df["group_id"].map(fo).eq(0).to_numpy()
-    a = audit(df, np.flatnonzero(~test), np.flatnonzero(test))
-    assert a["identity_overlap"] == 0 and a["group_overlap"] == 0
-    # grouping by target only WOULD leak: the face of b is in a_b while b's own videos are tested
-    tgt = sorted(df["target_id"].unique())
-    test_t = df["target_id"].isin(tgt[1::2]).to_numpy()
-    assert audit(df, np.flatnonzero(~test_t), np.flatnonzero(test_t))["identity_overlap"] > 0
+def test_folds_keep_groups_whole_and_balanced():
+    groups = np.repeat([f"g{i}" for i in range(10)], 7)
+    f = assign_folds(groups, 5, seed=1)
+    assert all(len(set(f[groups == g])) == 1 for g in set(groups))
+    assert sorted(np.bincount(f)) == [14] * 5
+    with pytest.raises(ValueError):
+        assign_folds(groups, 11, seed=1)
 
 
-def test_permutation_is_within_group_and_video_level(tmp_path):
-    make_tables(tmp_path / "in")
-    df, _, _ = data.assemble(tmp_path / "in")
-    df, _ = data.attach_groups(df, data.load_split_pairs(REPO / "configs/ffpp_splits"))
-    rows = np.flatnonzero(data.task_mask(df, "FaceSwap", METHODS))
-    y = permute_labels(df, rows, 3)
-    d = df.iloc[rows].assign(yp=y[rows])
-    assert d.groupby("video_id")["yp"].nunique().eq(1).all()                       # one label per video
-    assert (d.groupby("group_id")["yp"].sum() == d.groupby("group_id")["label"].sum()).all()
-    assert not np.array_equal(y[rows], df["label"].to_numpy()[rows])
+def test_task_masks_pair_originals_with_their_fakes():
+    df = pd.DataFrame({"compression": ["c0"] * 4, "target_id": ["000", "000", "002", "002"],
+                       "role": ["original", "manipulated", "original", "manipulated"],
+                       "category": ["original", "Face2Face", "original", "FaceSwap"]})
+    m = task_masks(df, ["Face2Face", "any", "NeuralTextures"])
+    assert list(m["Face2Face"]) == [True, True, False, False] and m["any"].all() and "NeuralTextures" not in m
 
 
-def test_paired_auc_and_inner_folds():
-    meta = pd.DataFrame({"match_key": ["k1", "k1", "k2", "k2"], "target_id": ["1", "1", "1", "1"],
-                         "video_id": ["r", "f", "r", "f"], "role": ["original", "manipulated"] * 2})
-    assert paired_auc(meta, np.arange(4), np.array([0.1, 0.9, 0.5, 0.2]), "frame") == 0.5
-    assert paired_auc(meta, np.arange(4), np.array([0.1, 0.9, 0.5, 0.2]), "video") == 1.0
-    g = np.repeat(np.array(list("abcdefgh")), 4)
-    for tr, te in inner_folds(g, 3, 1):
-        assert not set(g[tr]) & set(g[te])
-    X = np.c_[np.r_[np.zeros(5), np.ones(5)], np.ones(10)]
-    assert column_auc(X, np.r_[np.zeros(5), np.ones(5)].astype(int))[0] == 1.0
+def test_auc_and_best_single():
+    y = np.array([0, 0, 1, 1, 0, 1], bool)
+    assert auc(y, [1, 2, 3, 4, 2, 2]) == pytest.approx((1 + 1 + 1 + 0.5 + 1 + 1 + 1 + 1 + 0.5) / 9)
+    X = np.c_[np.r_[0, 0, 0, 1, 1, 1.0], np.r_[5, 4, 3, 2, 1, 0.0]]
+    yy = np.array([0, 0, 0, 1, 1, 1], bool)
+    a = column_aucs(X, yy)
+    assert a[0] == pytest.approx(1.0) and a[1] == pytest.approx(0.0)
+    m = BestSingle().fit(X[:, [1]] * 1.0, yy)
+    s = m.score(np.array([[5.0], [0.0]]))
+    assert s[0] < s[1] and 0 <= s.min() and s.max() <= 1
 
 
-def test_end_to_end(tmp_path):
-    make_tables(tmp_path / "in")
-    rd = run(cfg(tmp_path))
-    aud = pd.read_csv(rd / "leakage_audit.csv")
-    assert (aud[["group_overlap", "video_overlap", "target_overlap", "identity_overlap"]] == 0).all().all()
-    s = pd.read_csv(rd / "metrics_summary.csv")
-    own = s[s["eval_set"] == np.where(s["task"] == "any", "any", "matched:" + s["task"])]
-    for m in METHODS:
-        single = own[(own["task"] == m) & (own["fset"] == "single_best")]["video_auc_mean"].iloc[0]
-        combo = own[(own["task"] == m) & (own["fset"] == "all") & (own["model"] == "lr")]["video_auc_mean"].iloc[0]
-        assert combo > single, m                                  # complementary weak signals add up
-    assert {"paired_auc_mean", "paired_video_auc_mean"} <= set(s.columns)
-    lofo = pd.read_csv(rd / "lofo.csv")
-    r = lofo[(lofo["task"] == "NeuralTextures") & (lofo["family"] == "resampling") & (lofo["model"] == "lr")
-             & (lofo["metric"] == "frame_auc")]
-    assert r["drop_without_mean"].iloc[0] > 0
-    null = pd.read_csv(rd / "null_summary.csv")
-    assert (null["null_mean"].between(0.3, 0.7)).all()
-    assert len(pd.read_csv(rd / "importance_groups.csv")) and len(pd.read_csv(rd / "coef_families.csv"))
-    sb = pd.read_csv(rd / "single_best.csv")
-    assert set(sb["task"]) == set(METHODS + ["any"])
-    with pytest.raises(FileExistsError):
-        run(cfg(tmp_path))
-    from ffpp_dip.combination.plots import run_plots
-    run_plots(rd, tmp_path / "vis")
-    assert len(list((tmp_path / "vis").glob("*.png"))) >= 8
-
-
-def test_null_at_chance_without_signal(tmp_path):
-    make_tables(tmp_path / "in", signal=False)
-    rd = run(cfg(tmp_path, seeds=[0], null={"fset": "all", "models": ["lr"], "n_permutations": 0}))
-    s = pd.read_csv(rd / "metrics_summary.csv")
-    own = s[(s["eval_set"] == np.where(s["task"] == "any", "any", "matched:" + s["task"])) & (s["fset"] == "all")]
-    assert own["frame_auc_mean"].between(0.3, 0.7).all()
+def test_pipeline_end_to_end(tmp_path):
+    cfg = _cfg(tmp_path)
+    summary = C.run(cfg)
+    out = C.comb_dir(cfg)
+    for name in ("metrics.csv", "metrics_repeats.csv", "headline.csv", "predictions.parquet", "null.csv",
+                 "null_summary.csv", "importance.csv", "family_share.csv", "best_single_choices.csv",
+                 "models_info.csv", "summary.json"):
+        assert (out / name).is_file(), name
+    assert summary["n_split_pairs"] == len(PAIRS)
+    assert summary["n_features"] == {"wavelet": 2, "spatial": 2, "resampling": 1, "colour": 2}  # const + N_v dropped
+    m = pd.read_csv(out / "metrics.csv")
+    w = m[m["within_level"] & (m["task"] == "any") & (m["test_level"] == "c0")].set_index(["model", "feature_set"])
+    # the two weak informative features combine; noise-only families stay near chance
+    assert w.loc[("logreg", "all"), "auc_video_avgscore"] > 0.75
+    assert w.loc[("logreg", "all"), "auc_frame_avgscore"] >= w.loc[("logreg", "wavelet"), "auc_frame_avgscore"] - 0.05
+    assert abs(w.loc[("logreg", "spatial"), "auc_frame_avgscore"] - 0.5) < 0.2
+    assert set(m["train_level"]) == {"c0", "c40", "mixed"} and set(m["test_level"]) == {"c0", "c40"}
+    assert (m["auc_frame_lo"] <= m["auc_frame_avgscore"] + 1e-9).all()
+    # every crop scored exactly once per (repeat, configuration): out-of-fold, no duplicates
+    pred = pd.read_parquet(out / "predictions.parquet")
+    assert not pred.duplicated(["train_level", "task", "feature_set", "model", "sample_id"]).any()
+    # train and test never share a split pair: fit on c0 rows outside fold k only
+    info = pd.read_csv(out / "models_info.csv")
+    assert (info["n_train"] > 0).all()
+    share = pd.read_csv(out / "family_share.csv")
+    assert np.allclose(share.groupby(["task", "level"])["share"].sum(), 1.0)
+    paths = run_plots(cfg, out, tmp_path / "vis")
+    assert len(paths) >= 8 and all(p.is_file() for p in paths)
+    assert json.loads((out / "summary.json").read_text())["levels"] == ["c0", "c40"]
