@@ -539,8 +539,6 @@ This project uses the **FaceForensics++ (FF++)** dataset for classical image-pro
 
 FaceForensics++ requires approval through the official access form. After approval, the authors provide an official download script.
 
-Do **not** upload FF++ videos, extracted frames, masks, or models to this GitHub repository. The dataset remains local and is excluded through `.gitignore`.
-
 Expected local dataset layout:
 
 ```text
