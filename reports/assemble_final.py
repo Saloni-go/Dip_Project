@@ -2,7 +2,8 @@
 """Assemble reports/final_report.md = front matter + Part I (pilot report, unchanged text) + Part II
 (reports/part2_main50.md, with reports/part2_compression50.md inserted at <!-- COMP50 -->) + closing
 sections (reports/final_closing.md); reports/part2_combination_cv.md (II.17), part2_compression_cv.md (II.18)
-and part2_cross_dataset.md (II.19), each if present, go before Section III in that order. Then render reports/final_report.pdf.
+and part2_cross_dataset.md (II.19), each if present, go before the follow-up experiments and Section III.
+Then render reports/final_report.pdf.
 
     python reports/assemble_final.py
 """
@@ -17,7 +18,7 @@ FRONT = """# Classical Digital Image Processing for Analysing Facial Deepfake Ar
 Final report - Part I: pilot study (10 FaceForensics++ target videos); Part II: main study (50 target videos) with compression study (c0 / c23 / c40)
 CS7.404 Digital Image Processing
 Saloni Goyal (2023115001), Nilanjana De (2023115002), Shravani K (2023115009)
-8 November 2026, updated 2 December 2026 (Sections II.13-II.19) - code: github.com/Saloni-go/Dip_Project
+8 November 2026, updated 2 December 2026 - code: github.com/Saloni-go/Dip_Project
 """
 
 
@@ -41,9 +42,9 @@ def main() -> int:
     part2 = part2.replace("<!-- COMP50 -->", (comp.read_text() if comp.is_file() else "") + "\n" +
                           (extra.read_text() if extra.is_file() else ""))
     # Sections II.17 (classifier experiment, beyond the original scope), II.18 (compression with the II.17
-    # framework) and II.19 (cross-dataset, DFD), each only if present, in this order at the end of Part II -
-    # i.e. just before Section III, which starts final_closing.md (Part II itself contains no "## III." heading)
-    for name in ("part2_combination_cv.md", "part2_compression_cv.md", "part2_cross_dataset.md"):
+    # framework), cross-dataset validation and follow-ups appear before the closing sections.
+    for name in ("part2_combination_cv.md", "part2_compression_cv.md", "part2_cross_dataset.md",
+                 "part2_followup.md"):
         f = R / name
         if f.is_file():
             part2 = part2.rstrip() + "\n\n" + f.read_text()

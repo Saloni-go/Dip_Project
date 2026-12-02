@@ -74,6 +74,11 @@ def test_jpeg_exclusion_sets():
     rng = np.random.default_rng(4)
     out = nfa_paper(rng.random((64, 30)), r=3, jpeg=True)
     assert not out["tested"][[8, 16, 24]].any() and out["suppressed"][[5, 11, 19]].all()
+    grid = np.arange(1, 16) * 16
+    assert np.array_equal(excluded_integer_distances(256, block=16), grid)
+    out = nfa_paper(rng.random((256, 30)), r=3, jpeg=True, block=16)
+    assert not out["tested"][grid].any()
+    assert out["suppressed"][grid - 3].all() and out["suppressed"][grid + 3].all()
 
 
 def test_cross_validation_eq23():

@@ -53,3 +53,35 @@ def test_manifest_with_frame_map():
     j = o.merge(f, on="match_key", suffixes=("_o", "_f"))
     assert len(j) == 8 and (j["frame_index_o"] == j["frame_index_f"] + 30).all()
     assert j["frame_index_f"].between(5, 54).all() and (j["match_frame_o"] == j["frame_index_f"]).all()
+
+
+def test_recovery_uses_common_crop_and_end_offset(workdir):
+    import cv2
+
+    from ffpp_dip.dataset.recovery import audit_pair
+
+    def write(path, frames):
+        height, width = frames[0].shape[:2]
+        writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"FFV1"), 25.0, (width, height))
+        assert writer.isOpened()
+        try:
+            for frame in frames:
+                writer.write(frame)
+        finally:
+            writer.release()
+
+    frames = np.random.default_rng(42).integers(0, 256, size=(35, 64, 86, 3), dtype=np.uint8)
+    original, fake = workdir / "original.avi", workdir / "fake.avi"
+    write(original, frames)
+    cropped = frames[5:, :, 11:75].copy()
+    cropped[:, :, 18:46] = 50  # synthetic face edit outside the alignment strips
+    write(fake, cropped)
+
+    result = audit_pair(original, fake)
+    assert result["status"] == "recovered"
+    assert result["original_crop_left"] == 11
+    assert result["fake_to_original_frame_offset"] == 5
+    assert (result["fake_frame_start"], result["fake_frame_stop"]) == (0, 30)
+
+    write(fake, cropped[::-1])
+    assert audit_pair(original, fake)["status"] == "ambiguous"

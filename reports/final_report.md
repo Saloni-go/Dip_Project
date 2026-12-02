@@ -2,22 +2,26 @@
 Final report - Part I: pilot study (10 FaceForensics++ target videos); Part II: main study (50 target videos) with compression study (c0 / c23 / c40)
 CS7.404 Digital Image Processing
 Saloni Goyal (2023115001), Nilanjana De (2023115002), Shravani K (2023115009)
-8 November 2026, updated 2 December 2026 (Sections II.13-II.19) - code: github.com/Saloni-go/Dip_Project
+8 November 2026, updated 2 December 2026 - code: github.com/Saloni-go/Dip_Project
 
 ## Summary of findings
 
-We asked which measurable low-level properties of individual video frames differ between real and manipulated FaceForensics++ faces, using only classical, explicitly defined image statistics (no learned features; a simple cross-validated model is fitted only in Section II.13, to measure how much information the statistics carry together). Four analysis branches - Haar wavelet sub-bands (Marini et al.), multi-scale Laplacian/gradient structure (classical part of MLPN, Zhang et al.), spectral-correlation resampling traces with a contrario false-alarm control (Li et al.) and luminance/chrominance high-pass residuals (Talib et al.) - were applied to matched real and manipulated face crops. Part I is the pilot on 10 target videos (exploratory, reported as written at the time); Part II repeats the identical pipeline on 50 target videos (25 official split pairs) at c0, c23 and c40.
+We asked which measurable low-level properties of individual video frames differ between real and manipulated FaceForensics++ faces. Four classical analysis branches - Haar wavelet sub-bands (Marini et al.), multi-scale Laplacian/gradient structure (classical part of MLPN, Zhang et al.), spectral-correlation resampling traces with a contrario false-alarm control (Li et al.) and luminance/chrominance high-pass residuals (Talib et al.) - were applied to matched face crops. Cross-validated models measure the information these explicitly defined statistics carry together. Part I describes the exploratory pilot on 10 target videos. Part II expands the same pipeline to 50 targets (25 official split pairs, including the pilot) at c0, c23 and c40.
 
-- Frames are not independent observations (median ICC of real-vs-fake differences 0.53-0.66; design effect about 18-22). All conclusions use video pairs as the unit: exact sign-flip tests, cluster-bootstrap intervals, Benjamini-Hochberg and Benjamini-Yekutieli correction.
-- With 32-50 video pairs per method, 1,771 of 4,536 c0 tests show supported real-vs-fake differences and 1,462 survive the dependence-robust Benjamini-Yekutieli correction (none did in the pilot). 93% of the pilot's supported findings were supported again, 98% with the same direction. Because features within a family are correlated, these counts correspond to about 400 independent dimensions (effective number of tests) or 540-750 groups of strongly correlated features (Section II.15).
+- The median within-video ICC of real-vs-fake frame differences is 0.53-0.66, with a design effect of about 18-22. The single-feature analysis uses video pairs as the unit, with exact sign flips through 16 pairs and Monte Carlo sign flips above 16 pairs, cluster-bootstrap intervals, and Benjamini-Hochberg and Benjamini-Yekutieli correction.
+- With 32-50 video pairs per method, 1,771 of 4,536 c0 tests show supported real-vs-fake differences and 1,462 survive the dependence-robust Benjamini-Yekutieli correction (none did in the pilot). In the expanded sample 93% of the pilot findings remained supported and 98% kept the same direction. Because features within a family are correlated, these counts correspond to about 400 independent dimensions (effective number of tests) or 540-750 groups of strongly correlated features (Section II.15).
 - The differences are consistent but small: median |d_av| 0.13 among supported features (13% of the between-video standard deviation), mostly with substantial overlap of real and fake distributions. They are measurable traces, not features that separate individual frames.
 - Useful for classification? Individually, no: the best single features reach an AUC of about 0.7 for telling a fake frame from a real one, and most supported features 0.5-0.55; yet within matched pairs the same features separate a fake from its own original in most cases (Section II.11). Normalised Wasserstein distances (II.8), colour-histogram distances against a real-vs-real baseline (II.9) and the locations of the resampling detections (II.10) give the same picture.
 - Combined, they are informative (Section II.13): logistic regression on all four families separates real from fake frames of unseen videos with AUC 0.75-0.94 at c0 (boosting 0.72-0.96), against 0.60-0.69 for the best single feature and a permutation null of about 0.5 - identities kept apart by cross-validating over whole split pairs. Chrominance-residual and multi-scale spatial statistics carry most of this; wavelet and resampling features are largely redundant given them. Under compression the joint information shrinks (0.59-0.72 at c40) and changes form: models trained at c0 do not transfer to c40 (0.55-0.67).
+- For the real-versus-any-fake task, the all-family single-frame model with H.264 grid suppression reached AUC 0.774, 0.636 and 0.619 at c0, c23 and c40, respectively. Colour alone reached 0.808 at c0. The results identify useful cues in the study sample and quantify the loss of separation under heavy compression.
 - Consecutive frames reveal what single frames miss (Section II.16): in clips of 8 consecutive frames the fine chrominance texture of the face flickers for all four methods (d_av 1.9-2.5 at c0) - the only trace shared by every method - and Deepfakes and FaceSwap also flicker in brightness or colour while Face2Face and NeuralTextures are temporally too smooth. A ring around the face shows no such change, so the trace is confined to the manipulated face. Temporal features separate fake from real clips of unseen identities with AUC 0.98-0.99 at c0 (clip means of the same statistics: 0.68-0.84); the chroma flicker is removed by c23, the Deepfakes brightness flicker survives to c40.
+- Ten official FF++ split pairs outside the main study confirmed the compression effect for Deepfakes brightness flicker (Section II.20). The fake-minus-original gap fell 78% from c23 to c40, and it remained positive in nine pairs at c40. In a separate single-input scoring check on these videos, brightness flicker gave video AUC 0.825 versus 0.773 for the static model. The interval for the AUC gain includes zero.
 - A second dataset confirms the single-feature findings but not the models (Section II.19): on Google/Jigsaw DeepFakeDetection (other actors, cameras and generator; 49 pairs at c23 / c40, analysed with the same pipeline after matching every fake frame to its original moment), 98% of the features that separate FF++ Deepfakes from real at c23 change in the same direction and 92% are also supported, and again the fake faces have fewer extreme fine-detail wavelet coefficients. Models trained on FF++ reach only AUC 0.51-0.58 on DFD (DFD's own cross-fitted model: 0.62), and vice versa, although they still score the fake above its own original in about three quarters of matched DFD frames: the direction of the change is shared, the baseline level of the statistics is dataset-specific. On consecutive frames (c23 / c40) the flicker of FF++ Deepfakes and FaceSwap does not recur - DFD's fakes are instead temporally and spatially too smooth - but clip models transfer better than frame models (FF++ Deepfakes to DFD: AUC 0.70; DFD to FF++ Deepfakes: 0.84).
 - In single frames no feature differs consistently for all four methods; artifacts are method-specific. Face2Face changes multi-scale spatial structure most (362 features); NeuralTextures changes every family and is the only method flagged by the resampling detector (47% of crops vs 8% of real crops); FaceSwap leaves almost nothing in the spatial features and only diagonal (HH) wavelet traces; Deepfakes shows modest wavelet, colour and spatial changes.
 - Compression: wavelet, spatial and colour traces of Deepfakes, Face2Face and NeuralTextures largely persist to c40 (1,235 supported features at c40 vs 1,771 at c0); FaceSwap's traces vanish by c23; the resampling signal is lost at c23 and the detector becomes unspecific at c40. A fix that also suppresses the H.264 macroblock grid (Section II.14) shows that these unspecific detections, and most resampling detections on real, Deepfakes, Face2Face and FaceSwap crops, were codec traces: with it the detector's false-alarm rate is 1-2% at every level (previously 8-33%) while NeuralTextures at c0 is still detected in 43% of crops. (The pilot had suggested that most signals vanish at c40 - with 10 videos that was a power limitation.)
 - Real-data properties of FF++ that any frame-level analysis must handle: fakes can be narrower and longer than their originals; c0 videos carry block-coding traces of their compressed YouTube sources; frame types differ completely between c0 and c23/c40.
+- In a six-split-pair re-encoding pilot at fixed H.264 QP 35 (Section II.21), forcing intra coding produced more Cr feature drift than inter-frame coding in every split pair. This result describes the two tested encodes and complements the frame-type analysis of the distributed FF++ files.
+- A held-out registration audit recovered unique common-width and time mappings for 34 of 36 excluded pairs at c23 and 30 at c40. Four c0 prefixes also passed. The published feature estimates still describe the original 164 pairs, and the audit does not estimate their selection bias (Section II.22).
 
 ## I. Pilot study: 10 FaceForensics++ target videos
 
@@ -249,6 +253,8 @@ With 32-50 video pairs per method the tests have real power: 1,462 differences s
 
 ### II.3 Results by family and method (c0)
 
+The tables in this section preserve the original N/8-grid comparison. After N/16 suppression, supported resampling features for Deepfakes, Face2Face, FaceSwap and NeuralTextures are 5, 0, 4 and 13, respectively. NeuralTextures remains the only method with a clear c0 excess of resampling calls (42.8% of native crops versus 1.5% on originals). Section II.14 gives the corrected results.
+
 | Supported features (BY-robust) | Deepfakes (50) | Face2Face (32) | FaceSwap (50) | NeuralTextures (32) |
 |---|---|---|---|---|
 | Wavelet (246) | 128 (109) | 154 (133) | 55 (18) | 177 (166) |
@@ -275,7 +281,9 @@ For NeuralTextures the minimum log10 NFA drops from -0.05 (real) to -9.4 (fake):
 
 ![Resampling detection rates (Wilson 95% intervals), main study.](figures/main50/detection_rates.png)
 
-### II.4 Replication of the pilot findings
+<!-- pagebreak -->
+
+### II.4 Pilot findings in the expanded study
 
 | Pilot-supported features | Pilot | Supported again at 50 ids |
 |---|---|---|
@@ -286,9 +294,11 @@ For NeuralTextures the minimum log10 NFA drops from -0.05 (real) to -9.4 (fake):
 | Resampling - NeuralTextures | 13 | 13 |
 | All | 467 | 432 (93%; 457 = 98% with the same direction) |
 
-The pilot's effect sizes predict the main study's well (Spearman correlation of d_av over features: wavelet 0.88, spatial 0.84, resampling 0.89, colour 0.75). What changed with power is mainly what the pilot could not see: Deepfakes and colour effects, which were too small to detect with 7-10 pairs.
+The pilot's effect sizes agree with those from the expanded sample (Spearman correlation of d_av over features: wavelet 0.88, spatial 0.84, resampling 0.89, colour 0.75). The extra targets increased power to detect smaller Deepfakes and colour effects. The 50-target sample includes the 10 pilot targets. Section II.20 uses a separate held-out sample.
 
 ### II.5 Common versus method-specific artifacts
+
+The counts below are from the original comparison. The grid-corrected resampling branch leaves zero supported Face2Face resampling features and retains the NeuralTextures effect. The other three feature families are unaffected by the grid change. Sections II.14 and II.15 give the corrected feature counts and account for redundancy.
 
 | Family (c0) | common to all 4 | shared by 2-3 | specific to 1 | opposite signs | none |
 |---|---|---|---|---|---|
@@ -302,6 +312,8 @@ Still no feature differs consistently for all four methods. Similarity of effect
 ![Common, shared, method-specific and opposite-sign features per family, main study (c0).](figures/main50/pattern_counts.png)
 
 ### II.6 Compression: c0 versus c23 versus c40 (50 targets)
+
+The original resampling counts below diagnose the codec confound. With the corrected N/16 rule (Section II.14), genuine c40 calls fall from 32.6% to 2.0%. The c23 and c40 rates are 1.2–2.1% across the manipulated groups, including NeuralTextures. The c0 NeuralTextures signature survives the correction.
 
 The compression study re-ran the full pipeline on the c0, c23 and c40 copies of the same 50 targets with one configuration: identical frame indices, crop windows detected at c0 and reused at c23 / c40 (0 of 6,848 windows differ across levels), identical feature definitions. All controls passed, and the c0 results reproduce the main study exactly (same 1,771 supported features, Spearman correlation of effect sizes 1.0).
 
@@ -346,7 +358,7 @@ What happens to each supported real-vs-fake difference (stability classes, all f
 - Sampling is exact at every level: index-to-time error below 1 microsecond and no frame-count disagreement between decoders (20,544 sampled frames).
 - 97.4% of sampled frames show the same moment in the c0 and c23 / c40 copies (13,341 of 13,696 compared; the rest best match a neighbouring frame, typically in near-static scenes); median PSNR to c0: 43.3 dB at c23, 32.8 dB at c40.
 - Frame types: c0 is 0.45% I-frames and 99.55% P-frames; c23 and c40 are 0.45% I, 32.4% P and 67.2% B-frames.
-- Frame type matters under compression: for the sampled frames that are I-frames, compression changes the features less than for P/B-frames - in 3,019 of 3,112 significant comparisons (of 11,340) the change on I-frames was smaller, typically about half (median ratio 0.45). Because uniform sampling picks almost only P/B-frames, our compressed-level results describe predicted frames; with so few I-frames an I-frame-only analysis remains infeasible.
+- Frame type matters under compression: for the sampled frames that are I-frames, compression changes the features less than for P/B-frames - in 3,019 of 3,112 significant comparisons (of 11,340) the change on I-frames was smaller, typically about half (median ratio 0.45). Uniform sampling gives predominantly P/B-frames. Section II.21 addresses the limited coverage of shared I-frames through a separate controlled re-encoding pilot.
 
 ![Share of I, P and B frames among the sampled frames per compression level and category.](figures/compression50/frame_types.png)
 
@@ -386,6 +398,8 @@ The colour branch stores a fixed-bin histogram of every channel and every high-p
 
 ### II.10 Where the resampling detector fires: locations of significant spectral correlations
 
+These peak locations explain the calls under the original rule. With N/16 suppression added in Section II.14, few genuine crops are flagged at any level (1.5%, 1.6%, 2.0%). NeuralTextures retains a broad distribution of c0 peaks at non-grid positions. At c23 and c40 its rate is close to that of genuine crops.
+
 Besides the strength (NFA), the method gives the location of the most significant correlation, d*/N, which for a genuinely resampled image is determined by the resampling factor (d = +-M mod N).
 
 | Detected crops (c0, epsilon = 1) | Real | Deepfakes | Face2Face | FaceSwap | NeuralTextures |
@@ -401,7 +415,7 @@ Besides the strength (NFA), the method gives the location of the most significan
 
 ### II.11 Are these properties useful for classification?
 
-The proposal's research question asks which low-level properties differ "enough to be useful for classification". Without training a classifier (outside the scope set for this project), single-feature separability answers it directly. Two measures are reported for the 1,771 supported features:
+The proposal asks which low-level properties differ enough to be useful for classification. This section measures separability for each of the 1,771 supported features. Section II.13 evaluates how much information the features carry together.
 
 - unpaired AUC = probability that a random fake frame has a larger value than a random real frame (the situation of a detector that sees one image);
 - paired AUC = share of matched pairs in which the fake frame is larger than its own original frame (requires the original - an upper bound, not a usable detector).
@@ -535,6 +549,8 @@ Conclusion of the fix: with H.264 grid suppression the resampling detector becom
 
 ### II.15 How many independent findings?
 
+The original count of 1,771 supported c0 feature–method tests represents 765 clusters at the frame-level |rho| = 0.8 cutoff and about 414 effective dimensions. After the grid correction, 1,742 tests correspond to 745 frame-level clusters or 538 video-level clusters and about 401 effective frame-level dimensions. These are redundancy estimates within methods, and their units differ from the corrected significance counts.
+
 Features within a family are strongly correlated (the same sub-band or residual summarised by mean, energy, percentiles, ...), so the counts of supported features overstate the number of independent findings. To quantify this, for every method the supported c0 features (after the fix of Section II.14) were correlated across matched frames - the difference between each fake frame and its own original frame, so that video content cancels and the correlation reflects how the manipulation moves features together - and summarised in two ways. Clusters: average-linkage hierarchical clustering on 1 - |Spearman rho|, cut at a mean within-cluster |rho| of 0.8 (0.5, 0.7, 0.9 as sensitivity) - columns 'Clusters 0.5' and 'Clusters 0.8' below, one representative per cluster (largest |d_av|). Effective number of independent tests M_eff (Galwey 2009): (sum of sqrt(eigenvalue))^2 / sum of eigenvalues of the correlation matrix - M for M uncorrelated features, 1 for one feature repeated. Frame-to-frame noise lowers correlations, so frame-level numbers are upper bounds; the same clustering on per-video mean differences (32-50 video pairs; M_eff is then capped by the number of pairs and not reported) gives lower values. Code: src/ffpp_dip/evaluation/independence.py, scripts/independent_findings.py.
 
 | c0, after fix | Supported | Clusters 0.5 (frame / video) | Clusters 0.8 (frame / video) | M_eff (frame) | Median abs(rho) |
@@ -598,6 +614,120 @@ Limitations: clips of 8 frames (0.27 s at 30 fps) and 8 clips per video; the fra
 
 Answer to the temporal question: yes - consecutive frames reveal manipulation traces that single-frame analysis misses. Fine chrominance texture flickers in the faces of all four methods, which is the first trace shared by every method in this study; Deepfakes and FaceSwap also flicker in brightness and colour, whereas Face2Face and NeuralTextures are temporally too smooth. These traces are much stronger than the single-frame ones in uncompressed video (d_av up to 2.6, clip AUC 0.98-0.99), survive moderate compression for Deepfakes and FaceSwap, and largely vanish at c40.
 
+### II.17 Combining features: a classifier experiment (beyond the original scope)
+
+Scope note. The proposal and Sections II.1-II.12 deliberately measured properties without training a classifier. This section goes beyond that scope to answer the question left open in II.11 - do individually weak features become useful when combined? It is an addition, not part of the original plan, and should be read (and, if necessary, cleared with the instructor) as such.
+
+Data and models. The existing main-study crop features are used unchanged (no new extraction): the four branch tables joined on sample_id give 6,848 crops and 1,120 features after removing identifier/bookkeeping columns, the 224-crop positive control and 14 constant features. Two models: L2 logistic regression (median imputation and standardisation fitted in each training fold; penalty chosen by grouped inner CV over [0.001, 0.01, 0.1]) and gradient boosting (histogram GBM with fixed, pre-specified settings, to allow interactions). Both use balanced class weights. Models are trained on crops.
+
+Leak-free evaluation. A fake a_b carries the face of b, so folds are grouped by the official split pair {a, b} (25 groups), never by frame or by video; every split was audited for group, video, target and face-identity overlap (all zero). 5-fold grouped CV was repeated with 5 seeds (values below: mean +- SD over seeds). The best single feature is chosen inside each training fold - unlike the 0.71 of II.11, which was selected on all data. A label-permutation null (video labels permuted within split pairs, the full procedure rerun) shows chance level empirically. Per-method tasks compare a method's fakes with the originals of the same targets; 'any fake' uses all originals against all fakes. Video AUC = AUC of the mean crop score per video; paired AUC = share of matched pairs in which the fake scores higher than its own original (needs the original, so an upper bound on a reference-free detector).
+
+Held-out discrimination (own task):
+
+| Task | Best single, frame | Best single, video | Best family alone (LR, video) | All four LR, frame | All four LR, video | All four GBM, video | Null LR video: mean / 95% (p) |
+|---|---|---|---|---|---|---|---|
+| Deepfakes | 0.58 +- 0.01 | 0.58 +- 0.01 | spatial 0.78 | 0.77 +- 0.01 | 0.79 +- 0.02 | 0.72 +- 0.01 | 0.51 / 0.59 (p = 0.020) |
+| Face2Face | 0.68 +- 0.03 | 0.70 +- 0.03 | colour 0.77 | 0.77 +- 0.01 | 0.78 +- 0.02 | 0.82 +- 0.01 | 0.50 / 0.58 (p = 0.020) |
+| FaceSwap | 0.64 +- 0.02 | 0.66 +- 0.02 | colour 0.70 | 0.74 +- 0.01 | 0.77 +- 0.01 | 0.80 +- 0.02 | 0.50 / 0.61 (p = 0.020) |
+| NeuralTextures | 0.64 +- 0.02 | 0.65 +- 0.02 | colour 0.91 | 0.88 +- 0.02 | 0.90 +- 0.02 | 0.97 +- 0.02 | 0.49 / 0.58 (p = 0.020) |
+| Any fake (all four) | 0.60 +- 0.00 | 0.61 +- 0.01 | colour 0.79 | 0.76 +- 0.01 | 0.76 +- 0.02 | 0.77 +- 0.01 | 0.51 / 0.57 (p = 0.020) |
+
+![Video-level held-out AUC per feature set and model (mean +- SD over seeds); the shaded region is below the 95th percentile of the label-permutation null.](figures/combination_cv/auc_overview_video_auc.png)
+
+Paired AUC (fake vs its own original):
+
+| Task | Best single, frames | All four LR, frames | All four LR, videos | All four GBM, frames |
+|---|---|---|---|---|
+| Deepfakes | 0.68 +- 0.04 | 0.95 +- 0.00 | 0.96 +- 0.01 | 0.82 +- 0.01 |
+| Face2Face | 0.78 +- 0.02 | 1.00 +- 0.00 | 1.00 +- 0.00 | 0.98 +- 0.01 |
+| FaceSwap | 0.70 +- 0.02 | 0.96 +- 0.01 | 0.98 +- 0.02 | 0.87 +- 0.01 |
+| NeuralTextures | 0.80 +- 0.05 | 1.00 +- 0.00 | 1.00 +- 0.00 | 1.00 +- 0.00 |
+| Any fake (all four) | 0.73 +- 0.00 | 0.94 +- 0.01 | 0.95 +- 0.01 | 0.87 +- 0.01 |
+
+Leave-one-family-out: video AUC lost when a family is removed from the four-family model (LR / GBM; > 0 = the family adds information the others do not carry):
+
+| Task | wavelet | spatial | colour | resampling |
+|---|---|---|---|---|
+| Deepfakes | -0.004 / +0.012 | +0.070 / +0.038 | +0.013 / +0.016 | -0.002 / +0.000 |
+| Face2Face | +0.010 / -0.005 | -0.042 / +0.040 | +0.056 / +0.061 | +0.008 / +0.002 |
+| FaceSwap | +0.020 / +0.014 | +0.032 / +0.020 | +0.074 / +0.094 | +0.019 / +0.002 |
+| NeuralTextures | -0.014 / -0.006 | -0.002 / +0.028 | +0.073 / +0.012 | +0.011 / -0.003 |
+| Any fake (all four) | -0.020 / +0.008 | +0.025 / +0.033 | +0.055 / +0.026 | -0.001 / -0.003 |
+
+![Leave-one-family-out contribution per task and model.](figures/combination_cv/lofo_video_auc.png)
+
+Cross-method transfer (all four families, LR, video AUC on unseen split pairs; diagonal = own method):
+
+| Model | test Deepfakes | test Face2Face | test FaceSwap | test NeuralTextures |
+|---|---|---|---|---|
+| trained on Deepfakes | 0.79 | 0.70 | 0.55 | 0.72 |
+| trained on Face2Face | 0.63 | 0.78 | 0.67 | 0.61 |
+| trained on FaceSwap | 0.58 | 0.70 | 0.77 | 0.46 |
+| trained on NeuralTextures | 0.59 | 0.56 | 0.48 | 0.90 |
+| trained on Any fake (all four) | 0.73 | 0.77 | 0.71 | 0.83 |
+
+![Cross-method transfer matrix (LR).](figures/combination_cv/transfer_lr.png)
+
+Best single feature chosen inside the training folds (training-fold AUC is optimistic, held-out is not):
+
+| Task | Most often chosen | Share of folds | Distinct features chosen | Training-fold AUC (max) | Held-out frame AUC |
+|---|---|---|---|---|---|
+| Deepfakes | wav_B_LH_p01 (wavelet) | 32% | 6 | 0.62 | 0.58 |
+| Face2Face | col_chroma_Cr_hp_kurtosis (colour) | 96% | 2 | 0.72 | 0.68 |
+| FaceSwap | col_chroma_Cr_hp_kurtosis (colour) | 96% | 2 | 0.68 | 0.64 |
+| NeuralTextures | sp_Y_gradmag0_p01 (spatial) | 60% | 4 | 0.72 | 0.64 |
+| Any fake (all four) | wav_B_LH_p01 (wavelet) | 96% | 2 | 0.61 | 0.60 |
+
+What the models rely on, next to the statistics of II.3 (supported features per family and method):
+
+| Method | Family | Supported features (II.3) | LOFO drop (LR) | Permutation importance (LR) | Permutation importance (GBM) | Share of |LR coefficients| |
+|---|---|---|---|---|---|---|
+| Deepfakes | wavelet | 128 | -0.004 | +0.068 | +0.025 | 19% |
+| Deepfakes | spatial | 71 | +0.070 | +0.101 | +0.057 | 43% |
+| Deepfakes | colour | 112 | +0.013 | +0.042 | +0.023 | 36% |
+| Deepfakes | resampling | 10 | -0.002 | +0.004 | -0.000 | 1% |
+| Face2Face | wavelet | 154 | +0.010 | -0.005 | +0.021 | 20% |
+| Face2Face | spatial | 362 | -0.042 | +0.011 | +0.055 | 36% |
+| Face2Face | colour | 172 | +0.056 | +0.109 | +0.060 | 43% |
+| Face2Face | resampling | 14 | +0.008 | +0.017 | +0.004 | 1% |
+| FaceSwap | wavelet | 55 | +0.020 | +0.079 | +0.058 | 22% |
+| FaceSwap | spatial | 1 | +0.032 | +0.075 | +0.013 | 40% |
+| FaceSwap | colour | 66 | +0.074 | +0.123 | +0.090 | 37% |
+| FaceSwap | resampling | 14 | +0.019 | +0.021 | +0.003 | 1% |
+| NeuralTextures | wavelet | 177 | -0.014 | -0.015 | -0.003 | 15% |
+| NeuralTextures | spatial | 221 | -0.002 | +0.018 | +0.035 | 33% |
+| NeuralTextures | colour | 201 | +0.073 | +0.166 | +0.113 | 49% |
+| NeuralTextures | resampling | 13 | +0.011 | +0.019 | -0.002 | 3% |
+
+Feature level: Spearman correlation of the mean |standardised LR coefficient| with the report's |d_av| and |unpaired AUC - 0.5|, and how many of the 20 largest coefficients are 'supported' features:
+
+| Method | rho(abs. coef., abs. d_av) | rho(abs. coef., abs. AUC deviation) | Top-20 supported | All supported |
+|---|---|---|---|---|
+| Deepfakes | 0.13 | 0.18 | 70% | 29% |
+| Face2Face | 0.18 | 0.16 | 100% | 63% |
+| FaceSwap | 0.17 | 0.21 | 60% | 12% |
+| NeuralTextures | 0.11 | 0.11 | 90% | 55% |
+
+Largest standardised LR coefficients (mean over folds and seeds; sign = direction for 'fake'):
+
+| Task | Top 5 features |
+|---|---|
+| Deepfakes | sp_Y_lapresp0_p25 (+0.97); sp_Y_lapresp0_iqr (-0.96); sp_Y_lpyr0_p50 (+0.94); sp_Y_lapresp0_p75 (-0.93); sp_Y_gauss5_skew (+0.84) |
+| Face2Face | sp_Y_lpyr0_p50 (+0.81); sp_Y_lapresp0_p75 (-0.79); sp_Y_lapresp0_p50 (-0.74); sp_Y_lapresp0_iqr (-0.73); col_chroma_Cr_hp_hist_entropy (+0.71) |
+| FaceSwap | col_chroma_Cr_hp_hist_entropy (+0.74); col_chroma_Cr_hp_log_energy (+0.61); col_chroma_Cr_hp_abs_mean (+0.51); col_chroma_Cb_hp_hist_entropy (+0.46); sp_Y_gauss2_max_abs (+0.46) |
+| NeuralTextures | sp_Y_gradmag0_p01 (+0.80); col_chroma_Cr_hp_abs_mean (+0.51); col_chroma_Cb_hp_abs_mean (+0.45); sp_Y_lapresp0_p50 (-0.45); col_chroma_Cb_hp_p_abs95 (-0.45) |
+| Any fake (all four) | col_rgb_B_hp_hist_entropy (-1.34); col_chroma_Cr_hp_hist_entropy (+1.08); sp_Y_lapresp0_p25 (+1.04); sp_Y_lapresp0_iqr (-1.03); sp_Y_lapresp0_p75 (-1.01) |
+
+![Grouped permutation importance of each family (held-out crops).](figures/combination_cv/importance_family.png)
+
+Summary of the numbers:
+
+- Deepfakes: best single feature 0.58, four families LR 0.79 / GBM 0.72 (video AUC); null 95th percentile 0.59.
+- Face2Face: best single feature 0.70, four families LR 0.78 / GBM 0.82 (video AUC); null 95th percentile 0.58.
+- FaceSwap: best single feature 0.66, four families LR 0.77 / GBM 0.80 (video AUC); null 95th percentile 0.61.
+- NeuralTextures: best single feature 0.65, four families LR 0.90 / GBM 0.97 (video AUC); null 95th percentile 0.58.
+- Any fake (all four): best single feature 0.61, four families LR 0.76 / GBM 0.77 (video AUC); null 95th percentile 0.57.
+
 ### II.19 Cross-dataset validation: Google/Jigsaw DeepFakeDetection
 
 Everything so far comes from one dataset, FaceForensics++, so every finding could be specific to its source videos (YouTube news clips), its four generators or its encoding. The test is a second dataset analysed with exactly the same pipeline: DeepFakeDetection (DFD), released by Google and Jigsaw and distributed with FF++ (same access, same raw / c23 / c40 encodings), but with different people (28 paid actors), different scenes (16 recorded scenarios), different cameras (1920 x 1080, 24 fps) and a different face-swap generator. Code: scripts/prepare_dfd.py, configs/dfd50.yaml, scripts/cross_dataset.py, scripts/slurm/dfd_chain.sh.
@@ -660,28 +790,81 @@ Limitations: one second dataset, at c23 and c40 only (no raw), 49 pairs, one fak
 
 Answer to the cross-dataset question: the low-level differences found on FF++ are not an FF++ artefact - most of the differences between FF++ Deepfakes and real video recur with the same sign, and mostly significantly, in a dataset with other people, cameras and a different generator, and the fake faces are again smoother in the finest wavelet detail. But they are small and their absolute level depends on the source video, so models built on them do not transfer between datasets (AUC 0.51-0.58), even though they still rank a fake above its own original in about three quarters of DFD pairs. On consecutive frames the method-specific flicker of FF++ does not recur on DFD, but the general smoothing of fine detail does, and clip models built on it transfer better than frame models (FF++ Deepfakes to DFD: AUC 0.70 vs 0.56; DFD to FF++ Deepfakes: 0.84). Low-level statistics are a consistent description of what manipulation changes, not a dataset-independent detector.
 
+### II.20 Held-out brightness flicker under compression
+
+The follow-up tests whether the Deepfakes brightness-flicker gap remains at c40 and whether its size decreases from c23 to c40. The first ten official FF++ test split pairs outside the 50-target study gave 20 targets and 60 matched real/fake clips per compression level. Each clip has eight consecutive frames. The same frame indices and the face window from the c23 original were used for both videos at each level. For each clip we measured the mean absolute change in mean face-core luminance between consecutive frames, in 8-bit luminance units per frame step.
+
+We averaged matched fake-minus-original differences first within targets and then within official split pairs. The two-sided sign-flip tests enumerate the assignments of signs to the ten split-pair means. The 95% intervals resample these split pairs, and Holm correction covers the two tests.
+
+| Comparison | Mean gap or reduction | 95% bootstrap CI | Positive split pairs | Holm p |
+|---|---|---|---|---|
+| c40 fake minus original | 0.187 | [0.068, 0.324] | 9/10 | 0.0117 |
+| c23 gap minus c40 gap | 0.678 | [0.475, 0.915] | 10/10 | 0.0039 |
+
+The mean gap fell from 0.864 at c23 to 0.187 at c40, a reduction of 78%. The remaining c40 gap supports the main-study finding for the FF++ Deepfakes method. The brightness-flicker effect was near zero on DFD at these levels (Section II.19).
+
+![Deepfakes minus original brightness-flicker gap by compression level on ten held-out FF++ split pairs.](figures/flicker_holdout/brightness_flicker_gap.png)
+
+In a separate scoring check on the same 40 c40 videos, each video supplied its own crop windows. Brightness flicker alone had video AUC 0.825, versus 0.773 for the static logistic model trained on a separate six-split-pair pilot. The difference was 0.053, with a paired split-pair bootstrap interval of [-0.093, 0.173]. The score comparison remains uncertain on this sample. The matched experiment establishes the size and direction of the change without requiring a classification threshold.
+
+### II.21 Controlled all-intra and inter-frame H.264 encoding
+
+For the 20 targets in Section II.20, the original and fake c23 and c40 encodes share only one to three I-frames per target. None meets the four-frame minimum in the alternative sampling manifest. We therefore ran a separate codec pilot from decoded c0 sources. It tests whether forcing intra coding preserves two single-frame descriptors under controlled encoding settings.
+
+We used the first 96 frames of each original and Deepfakes video. For each source, FFmpeg/libx264 produced one all-intra copy and one inter-frame copy at nominal QP 35 with the same preset and pixel format. Scene-cut insertion and adaptive quantization were disabled. The inter-frame encoder allowed two B-frames. We checked that the two encodes have the same presentation timestamps and that frames 12, 36, 60 and 84 are I-frames in the all-intra copy and P/B-frames in the inter-frame copy. At each index the crop from the c0 original was reused for both videos and both encodes. We measured mean absolute Cr high-pass residual and luma Haar HH energy in the face core. Feature drift is the absolute change from the decoded c0 value, averaged within targets and then within split pairs.
+
+The pilot covered six official split pairs (12 targets, 24 source videos and 48 matched real/fake frame pairs per encoding mode). All c0 alignment checks passed and every sampled frame had a valid crop.
+
+| Descriptor | All-intra mean drift | Inter-frame mean drift | Split pairs with less drift in all-intra |
+|---|---|---|---|
+| Cr high-pass residual magnitude | 0.330 | 0.200 | 0/6 |
+| Luma Haar HH energy | 0.516 | 0.447 | 3/6 |
+
+At this QP, inter-frame encoding gave lower Cr drift in every split pair. Haar HH drift was lower on average in the inter-frame encodes and varied by split pair. The c0 fake-minus-original Cr gap was +0.049 and fell near zero under both encodes. The Haar HH gap remained negative (c0 -2.619, all-intra -1.861, inter-frame -2.018). This illustrates that drift from the source and retention of the real/fake gap measure different properties.
+
+The all-intra outputs occupied 27.48 MB versus 2.18 MB for the inter-frame outputs. This descriptive pilot covers short prefixes of one manipulation at one QP. It answers the coding-mode question under fixed quantization settings. Section II.7 instead compares frame types from the distributed encodes, where quantization and frame selection can differ.
+
+### II.22 Recovery audit for excluded Face2Face and NeuralTextures pairs
+
+The matched manifest kept all Deepfakes and FaceSwap pairs but only 32 of 50 pairs for each of Face2Face and NeuralTextures. Comparing the availability inventory with the retained c23 and c40 decoding rows identifies the same 18 omitted targets for both methods. We tested whether horizontal cropping and a fixed time offset could restore a pixel-aligned comparison on these pairs.
+
+For each excluded pair we compared greyscale side strips, away from the centre of the manipulated face. We tested every horizontal offset up to the width difference without resizing. The timing candidates were offsets -3 through +3 and the end-aligned offset. Eight sampled frames selected a candidate and eight interleaved held-out frames checked it. A fit had to reach median held-out PSNR of at least 30 dB and stay within 0.5 dB of the best candidate on at least 80% of the held-out frames. The selected crop had to beat other positions by 0.2 dB. When the initial and end-aligned frame ranges were too far apart to share a sample, they were checked separately and recovery required a unique passing segment.
+
+| Input | Face2Face recovered | NeuralTextures recovered | Total |
+|---|---:|---:|---:|
+| c23 full videos | 16 / 18 | 18 / 18 | 34 / 36 |
+| c40 full videos | 14 / 18 | 16 / 18 | 30 / 36 |
+| c0 prefixes, two targets | 2 / 2 | 2 / 2 | 4 / 4 |
+
+All 30 pairs recovered at both compressed levels agree on the horizontal crop and time offset. In every accepted mapping the original crop is horizontally centred and the offset is zero. Two longer Face2Face files, targets 241 and 339, both match at the start and the end, so neither has a unique registration. Four further c40 fits from targets 830 and 992 agree with the c23 geometry and timing but fall below the chosen 30 dB floor. A two-target c0 pilot checked the first 48 frames of each excluded pair using lossless packet copies. It validates both a same-width pair geometry (253) and the 854-to-832-pixel centre crop (469) for both manipulation methods.
+
+![Median held-out side-strip PSNR for the 36 audited pairs at c23 and c40. Crosses identify the two Face2Face pairs with more than one passing time offset. Four c40 fits fall below the 30 dB floor.](figures/pair_recovery/heldout_psnr.png)
+
+The output in results/pair_recovery records valid frame ranges and crop coordinates. This establishes that most previously excluded videos can be aligned under this protocol. The main inference and AUC analysis still use 164 pairs. Estimating how the exclusions changed the reported effects requires feature extraction and evaluation for the expanded sample. The c0 prefix check only supports recovery on the tested segments.
+
 ## III. Problems found on real data and how they were handled
 
 - DFD fakes (Section II.19) are shorter than their originals, start at a pair-specific frame and skip frames, so equal frame indices do not show the same moment; a per-frame time mapping by PSNR (dataset.frame_map) replaces the alignment check there (98% of fake frames matched, 1 of 50 pairs excluded). The DFD data and results live in ~/dip_dfd on ADA because /share1 was at its file quota.
-- Pair geometry and timing: Face2Face / NeuralTextures crop the width to a multiple of 16, and fakes can take the source video's length. A resolution check and a PSNR-based temporal alignment check (offsets -3...+3 and the end-aligned offset) run before frame sampling; excluded pairs are listed (pilot 6 of 40, main study 36 of 200).
+- Pair geometry and timing: Face2Face and NeuralTextures can have a narrower width, and fakes can take the source video's length. A resolution and temporal-alignment check runs before frame sampling. The follow-up verified common-width and time offsets for 34 of 36 exclusions at c23 and 30 at c40 (Section II.22).
 - Block-coding traces in c0: FF++ c0 videos are lossless re-encodes of lossily compressed YouTube videos; with the paper's setting for uncompressed images, 96.6% of real crops were called resampled at d/N = k/8. The paper's compressed-image setting (TV residual, kN/8 suppression) is used at every level.
 - Compute: the IIIT ADA cluster's compute nodes cannot see the /share1 storage, so each job stages its own study's data and outputs to node-local scratch and writes back without overwriting newer files (an early version that copied all studies back overwrote newer pilot results; this was found, fixed and the affected steps re-run). The spectral-correlation step was re-implemented with FFTs (O(N^2 log N) instead of O(N^3), identical values to 1e-9), cutting the resampling run time about five-fold.
-- 139 automated tests (synthetic videos and tables: pairing, alignment, sampling, face crops, every branch, statistics, the combination analysis, config inheritance, the H.264 grid rule, the independent-findings count, the temporal clips and features, the frame map for non-aligned fakes and the repeated-CV combination / compression variants) pass.
+- The local suite passes 143 tests covering preparation, signal extraction, the H.264 grid rule, redundancy, grouped evaluation, temporal clips, DFD alignment and transfer, and recovery of crop and end-aligned offsets.
 - Storage quota: /share1 allows 3,000 files per user. When it filled up, the first combination job finished but could not copy its results back, and the staging script then deleted the scratch copy; the script now keeps the job directory whenever a copy-back fails, and the job was re-run after space was freed.
 
 ## IV. Limitations
 
 - 50 target videos (32-50 usable pairs per method) are a subset of FF++ (1,000 targets); results describe this subset and our preprocessing choices (crop window from the original, 1.3x box, 224 x 224 resize for the wavelet, spatial and colour branches, luma for the spatial branch).
+- The recovery audit validates spatial and temporal registration for most excluded pairs. Selection bias in the original estimates remains an open question until the recovered pairs are incorporated into feature extraction and evaluated alongside the original cohort.
 - Supported differences are small relative to between-video variation and overlap heavily; they are statements about distributions, not detector performance. Generalisation was tested on one second dataset only (DFD, 49 pairs, c23 / c40, a single generator; Section II.19): the effects replicate, the frame models do not transfer; the temporal comparison is limited to c23 / c40 because raw DFD could not be downloaded at a usable speed.
 - Features within a family are strongly correlated, so counts of supported features overstate the number of independent findings - by a factor of about 2-4 (Section II.15: 1,742 supported c0 features, about 400 effective independent tests, 540-750 clusters at |rho| >= 0.8). These estimates rest on frame-level correlations (upper bounds) and a clustering threshold.
 - The resampling detector's JPEG handling removes the 8 x 8 grid distances but not the 16 x 16 H.264 macroblock grid, which causes most of its detections on real, Deepfakes, Face2Face and FaceSwap crops (Section II.10); the NeuralTextures signature is unaffected by this. The fix in Section II.14 suppresses that grid too and removes these false alarms, at the cost of about a third of the testable distances (lower sensitivity to genuine resampling, visible in the positive control); the original results are kept alongside.
 - The resampling thresholds were calibrated by the authors on 600 x 600 photographs; continuous NFA values are reported alongside decisions. Our implementation reproduces the authors' reference code on their example images (Section II.12), but that check covers rank and no preprocessing only - the TV preprocessing used for c23/c40 is a separate C++ program in the authors' repository and was validated only by our own tests.
 - The combination models (Section II.13) are evaluated on 25 split pairs, so their AUCs carry intervals of about +-0.05, and the permutation test (20 permutations) can show p no smaller than 1/21. They measure joint information in this subset, not the performance of a deployable detector.
-- The single-frame analyses aggregate frames per video and do not model temporal structure; Section II.16 adds it with clips of 8 consecutive frames, where frame types (P / B) inside a clip are not controlled at c23 / c40. Only 0.5-0.7% of sampled frames are I-frames, so an I-frame-only analysis was not feasible.
+- The single-frame analyses aggregate frames per video. The eight-frame clips in Section II.16 measure temporal change with the frame types supplied by FF++. Only 0.5-0.7% of uniformly sampled frames are I-frames. The controlled pilot in Section II.21 uses six split pairs of Deepfakes at one QP and compares encodes of the same c0 prefixes.
 
 ## V. Conclusions
 
-Classical, explicitly defined image statistics do capture real-vs-fake differences in FaceForensics++, and with adequate sampling these differences are statistically robust and reproducible from a 10-video pilot to a 50-video study. They are method-specific rather than universal: each manipulation leaves its own combination of frequency, multi-scale spatial, resampling and colour traces, and no single per-frame property changes for all four (only a temporal one does, Section II.16). The traces are small shifts within large natural variation between videos, which is why they are weak as stand-alone detectors - but combined, mainly through chrominance-residual and multi-scale spatial statistics, they separate real from fake frames of unseen videos well (AUC 0.75-0.96 at c0). Moderate compression (c23) preserves most of them; heavy compression (c40) erases FaceSwap's traces and the resampling signature but leaves much of the wavelet, spatial and colour evidence of the other methods. With the H.264 grid suppressed (Section II.14), the resampling detector is specific at every level and confirms the NeuralTextures resampling signature in uncompressed video only. The joint information of the features shrinks with compression (AUC 0.59-0.72 at c40) and changes form, so that a combination learned on uncompressed video does not carry over to heavily compressed video. Consecutive frames add the strongest evidence in this study (Section II.16): chrominance texture flicker in the face, common to all four methods, plus method-specific brightness flicker (Deepfakes, FaceSwap) or excess temporal smoothness (Face2Face, NeuralTextures), confined to the face and largely removed by heavy compression. A second dataset (Section II.19, Google/Jigsaw DeepFakeDetection) shows that the single-frame differences are not an FF++ artefact - most FF++ Deepfakes differences recur with the same sign on other actors, cameras and a different generator - but that their absolute level is dataset-specific, so frame models built on them do not transfer between datasets (AUC 0.51-0.58); the method-specific temporal flicker does not recur on DFD either, while the smoothing of fine detail does, and clip models transfer better (0.70-0.84). Finally, handling the sampling structure correctly matters as much as the features: treating frames as independent would have produced thousands of spurious findings.
+Classical, explicitly defined image statistics do capture real-vs-fake differences in FaceForensics++, and most pilot findings remained supported when the sample expanded from 10 to 50 targets. A separate held-out test confirms the Deepfakes brightness-flicker result in Section II.20. They are method-specific rather than universal: each manipulation leaves its own combination of frequency, multi-scale spatial, resampling and colour traces, and no single per-frame property changes for all four (only a temporal one does, Section II.16). The traces are small shifts within large natural variation between videos, which is why they are weak as stand-alone detectors - but combined, mainly through chrominance-residual and multi-scale spatial statistics, they separate real from fake frames of unseen videos well (AUC 0.75-0.96 at c0). Moderate compression (c23) preserves most of them; heavy compression (c40) erases FaceSwap's traces and the resampling signature but leaves much of the wavelet, spatial and colour evidence of the other methods. With the H.264 grid suppressed (Section II.14), the resampling detector is specific at every level and confirms the NeuralTextures resampling signature in uncompressed video only. The joint information of the features shrinks with compression (AUC 0.59-0.72 at c40) and changes form, so that a combination learned on uncompressed video does not carry over to heavily compressed video. Consecutive frames add the strongest evidence in this study (Section II.16): chrominance texture flicker in the face, common to all four methods, plus method-specific brightness flicker (Deepfakes, FaceSwap) or excess temporal smoothness (Face2Face, NeuralTextures), confined to the face and largely removed by heavy compression. A second dataset (Section II.19, Google/Jigsaw DeepFakeDetection) shows that the single-frame differences are not an FF++ artefact - most FF++ Deepfakes differences recur with the same sign on other actors, cameras and a different generator - but that their absolute level is dataset-specific, so frame models built on them do not transfer between datasets (AUC 0.51-0.58); the method-specific temporal flicker does not recur on DFD either, while the smoothing of fine detail does, and clip models transfer better (0.70-0.84). Finally, handling the sampling structure correctly matters as much as the features: treating frames as independent would have produced thousands of spurious findings.
 
 ## Appendix: reproducibility
 
@@ -689,4 +872,6 @@ Classical, explicitly defined image statistics do capture real-vs-fake differenc
 - Data: FaceForensics++ (official access, EU2 server), first 10 / 50 entries of the official file list, c0 / c23 / c40.
 - Outputs: /share1/saloni.goyal/dip_ffpp/outputs/{pilot,compression,main50,compression50}/ - validation reports, pair alignment, face index, per-branch features (Parquet), statistics (evaluation/runs/*/effects.csv with raw p-values and BH / BY / Holm q-values), experiment tables, combination/ (metrics.csv with per-configuration AUCs and bootstrap intervals, predictions.parquet, null.csv, importance.csv). Every statistics run stores its configuration, git commit, package versions and the SHA-256 of each input table.
 - Report: reports/final_report.md is assembled by reports/assemble_final.py and rendered by reports/build_report.py; the pilot report is kept unchanged in reports/pilot_report.pdf.
+- Follow-ups in Sections II.20 and II.21 use configs/flicker_holdout.yaml, scripts/flicker_hypothesis.py and scripts/iframe_codec_pilot.py. The summary results are in results/flicker_holdout and results/iframe_codec_pilot.
+- Section II.22 uses scripts/audit_pair_recovery.py. The input keys come from the original availability and frame-alignment exports. The c23, c40, and c0 prefix diagnostics are in results/pair_recovery.
 - References: Marini, Berretti and Caldelli (2026), Frontiers in Imaging 5; Zhang et al. (2025), JISA 89, 103965; Li et al. (2025), TechRxiv doi:10.36227/techrxiv.174235422.29936668/v1; Talib et al. (2025), Multimedia Tools and Applications 84, 35513-35531; Rossler et al. (2019), FaceForensics++, ICCV; Gonzalez and Woods, Digital Image Processing, 4th ed., Pearson (2018) - DFT, wavelet, Laplacian/Sobel, colour-model and histogram fundamentals used throughout.
