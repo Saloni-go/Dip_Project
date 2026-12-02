@@ -362,6 +362,8 @@ STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/temporal_pilot.yaml           sb
 STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/temporal50.yaml               sbatch scripts/slurm/temporal.sbatch  # ~5 min
 STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/temporal_compression50.yaml   sbatch scripts/slurm/temporal.sbatch  # c0/c23/c40
 python scripts/temporal_summary.py --eval <evaluation_temporal*/runs/<run>> --comb <combination_temporal*> --out <dir>
+python scripts/temporal_flicker_figure.py --temporal-dir <outputs/main50/temporal50> --root data/FaceForensics \
+    --out reports/figures/main50/temporal_flicker.png   # one clip, real vs fakes, fixed selection rule
 ```
 
 ## Possible extensions (not done)
