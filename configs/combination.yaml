@@ -1,0 +1,37 @@
+# Feature-combination study (goes beyond the original no-classifier scope; see report Section II.13).
+# Reads the existing main-study crop features; writes to a NEW directory (never overwrites study outputs).
+#   python scripts/combination.py run --config configs/combination.yaml        # or: sbatch scripts/slurm/combination.sbatch
+combination:
+  inputs_dir: outputs/main50                 # <inputs_dir>/{wavelet,spatial,colour,resampling}/features.parquet
+  evaluation_run: main                       # <inputs_dir>/evaluation/runs/<run>/effects.csv (report statistics, for the agreement check)
+  out_dir: outputs/main50/combination
+  run_name: v1
+  plots_dir: visualizations/main50/combination
+  splits_dir: configs/ffpp_splits            # official split pairs -> CV groups
+  compression: c0
+  families: [wavelet, spatial, colour, resampling]
+  exclude_patterns:                          # identifier / metadata / bookkeeping columns (= evaluation.exclude_patterns)
+    - '^rs_.*_(status|preproc|error)$'
+    - '^rs_.*_(N_v|N_h|n_patches|n_tests_[vh]|tv_iterations|jpeg_handling)$'
+    - '^rs_.*_d_star_'
+    - '^rs_control_'                         # 224-crop positive control, not a property of the face
+  methods: [Deepfakes, Face2Face, FaceSwap, NeuralTextures]
+  tasks: [Deepfakes, Face2Face, FaceSwap, NeuralTextures, any]
+
+  n_splits: 5                                # grouped outer folds over the 25 split pairs (5 pairs = 10 targets per test fold)
+  seeds: [0, 1, 2, 3, 4]                     # repeated grouped CV; fold assignment = default_rng(seed)
+  inner_splits: 3                            # grouped inner CV (training groups only) for the LR penalty
+  lr: {c_grid: [0.001, 0.01, 0.1]}           # inverse L2 strength on standardised features
+  gbm:                                       # fixed, pre-specified (not tuned): shallow trees, strong leaf minimum
+    max_iter: 200
+    learning_rate: 0.05
+    max_leaf_nodes: 15
+    min_samples_leaf: 40
+    l2_regularization: 1.0
+  importance_repeats: 3                      # grouped permutation importance repeats per fold
+  null:
+    fset: all
+    models: [lr, gbm]
+    n_permutations: 50                       # LR: smallest attainable p = 1/51
+    gbm_permutations: 20                     # GBM is slower: smallest p = 1/21
+  n_jobs: 10

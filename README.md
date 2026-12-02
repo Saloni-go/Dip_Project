@@ -227,6 +227,16 @@ STEP=cross_method CONFIG=configs/pilot.yaml sbatch scripts/slurm/experiments.sba
 CONFIG=configs/compression_study.yaml sbatch scripts/slurm/compression_study.sbatch   # after manual c23/c40 download
 ```
 
+## Feature-combination study (classifier; beyond the original scope)
+
+Do weak features become useful when combined? L2 logistic regression and gradient boosting on the existing
+main-study crop features, CV grouped by official split pair, repeated over seeds, with a label-permutation null,
+leave-one-family-out and cross-method transfer. Report Section II.13. Details: [`docs/combination.md`](docs/combination.md).
+
+```bash
+sbatch scripts/slurm/combination.sbatch
+```
+
 ## Running on ADA (always via SLURM, from the repo root)
 
 ```bash
