@@ -321,7 +321,7 @@ See `configs/default.yaml` (commented). Key options: `dataset.compressions`,
 
 ## Tests
 
-`tests/` (pytest, 116 tests; `sbatch scripts/slurm/run_tests.sbatch`) cover every stage. The data-preparation
+`tests/` (pytest, 121 tests; `sbatch scripts/slurm/run_tests.sbatch`) cover every stage. The data-preparation
 tests build a synthetic FF++ tree with: valid pairs, a missing original (orphan fake), missing fakes, a missing
 method directory, a duplicate target id, random-bytes / truncated / empty videos, a frame-count mismatch
 (40 vs 36), a resolution mismatch, unexpected files and names. Each synthetic frame encodes its own index, so
@@ -330,8 +330,21 @@ manipulated video. Further tests cover alignment, face crops, each analysis bran
 the experiments and the combination analysis (split-pair grouping, leak-free folds, an end-to-end run on a
 synthetic feature table with planted weak signals).
 
+## Independent findings (report Section II.15)
+
+`src/ffpp_dip/evaluation/independence.py` + `scripts/independent_findings.py`: for each method and level, the
+supported features' matched-frame differences (fake - own original) are correlated (Spearman) and summarised as
+clusters (average linkage on 1 - |rho|, cut at |rho| 0.5 / 0.7 / 0.8 / 0.9; representative = largest |d_av|)
+and as an effective number of independent tests (Galwey 2009). `--unit video` repeats it on per-video means.
+Result (c0, after the resampling fix): 1,742 supported features ~ 400 independent dimensions, 540-750 clusters
+at |rho| >= 0.8.
+
+```bash
+python scripts/independent_findings.py --effects <evaluation run>/effects.parquet \
+  --branch wavelet=<dir> --branch spatial=<dir> --branch resampling=<dir> --branch colour=<dir> --out <dir>
+```
+
 ## Possible extensions (not done)
 
-1. Report the number of independent findings (cluster correlated features) next to the feature counts.
-2. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
-3. Temporal analysis on consecutive-frame clips; cross-dataset validation (Celeb-DF, DFDC, DeeperForensics).
+1. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
+2. Temporal analysis on consecutive-frame clips; cross-dataset validation (Celeb-DF, DFDC, DeeperForensics).
