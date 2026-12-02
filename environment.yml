@@ -22,3 +22,9 @@ dependencies:
       #   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.2.2 torchvision==0.17.2
       #   pip install requests==2.32.3 && pip install --no-deps facenet-pytorch==2.6.0
       - requests==2.32.3
+      # added 2026-12-02 for the feature-combination study (src/ffpp_dip/combination). Installed with --no-deps
+      # so that numpy 1.26.4 and scipy 1.13.1 stay unchanged (scikit-learn 1.5.2 supports both):
+      #   conda activate dip-ffpp && pip install --no-deps scikit-learn==1.5.2 joblib==1.4.2 threadpoolctl==3.5.0
+      - scikit-learn==1.5.2
+      - joblib==1.4.2
+      - threadpoolctl==3.5.0

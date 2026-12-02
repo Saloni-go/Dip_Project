@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """Assemble reports/final_report.md = front matter + Part I (pilot report, unchanged text) + Part II
 (reports/part2_main50.md, with reports/part2_compression50.md inserted at <!-- COMP50 -->) + closing
-sections (reports/final_closing.md), then render reports/final_report.pdf.
+sections (reports/final_closing.md); reports/part2_combination.md (II.13), if present, goes before
+Section III. Then render reports/final_report.pdf.
 
     python reports/assemble_final.py
 """
@@ -39,6 +40,9 @@ def main() -> int:
     extra = R / "part2_extra.md"
     part2 = part2.replace("<!-- COMP50 -->", (comp.read_text() if comp.is_file() else "") + "\n" +
                           (extra.read_text() if extra.is_file() else ""))
+    combo = R / "part2_combination.md"           # Section II.13 (classifier experiment, beyond the original scope)
+    if combo.is_file() and "## III." in part2:
+        part2 = part2.replace("## III.", combo.read_text() + "\n## III.", 1)
     summary = (R / "final_summary.md").read_text()
     closing = (R / "final_closing.md").read_text()
     md = FRONT + "\n" + summary + "\n" + part_one() + "\n" + part2 + "\n" + closing
