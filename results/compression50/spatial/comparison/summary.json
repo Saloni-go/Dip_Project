@@ -1,0 +1,27 @@
+{
+  "channels": [
+    "Y"
+  ],
+  "fdr_alpha": 0.05,
+  "levels": [
+    "frame",
+    "video"
+  ],
+  "n_features": 479,
+  "n_scales": 5,
+  "note": "descriptive real-vs-fake comparison of classical spatial features; MLPN itself is not reproduced",
+  "significant_per_method": {
+    "frame": {
+      "Deepfakes": 403,
+      "Face2Face": 456,
+      "FaceSwap": 422,
+      "NeuralTextures": 413
+    },
+    "video": {
+      "Deepfakes": 162,
+      "Face2Face": 421,
+      "FaceSwap": 184,
+      "NeuralTextures": 318
+    }
+  }
+}

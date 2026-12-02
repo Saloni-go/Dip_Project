@@ -1,0 +1,51 @@
+{
+  "evidence_classes": {
+    "negligible": 2112,
+    "weak": 156
+  },
+  "n_supported": 1007,
+  "n_tests": 2268,
+  "provenance": {
+    "created": "2026-12-02T13:24:15+0530",
+    "git": {
+      "commit": "e8ebf99710ddae1c6537e5fc847c9af363116510",
+      "dirty": true
+    },
+    "host": "gnode007",
+    "inputs": {
+      "colour": {
+        "bytes": 12052100,
+        "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/111819/outputs/dfd50/colour/features.parquet",
+        "sha256": "38fc53d6442fff754f1df843479d19ca34479850a2c78b3bc332676365b907be"
+      },
+      "resampling": {
+        "bytes": 465687,
+        "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/111819/outputs/dfd50/resampling/features.parquet",
+        "sha256": "788f4003f4b148626f1086d76fa9a021af166b01880e0b53d0bd214875b92a56"
+      },
+      "spatial": {
+        "bytes": 26692416,
+        "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/111819/outputs/dfd50/spatial/features.parquet",
+        "sha256": "6780192945639342f71c1ad4d06a12e6fff1db0211fe6cbe5a9ef74aca6a2cc5"
+      },
+      "wavelet": {
+        "bytes": 8747466,
+        "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/111819/outputs/dfd50/wavelet/features.parquet",
+        "sha256": "4daafe02d4079b8bae1452d483801e11e8619fd3224c56a4eb241f39cf1f97fc"
+      }
+    },
+    "packages": {
+      "matplotlib": "3.9.2",
+      "numpy": "1.26.4",
+      "opencv-python-headless": "4.10.0",
+      "pandas": "2.2.2",
+      "pyarrow": "16.1.0",
+      "pywavelets": "1.6.0",
+      "scikit-image": "0.24.0",
+      "scipy": "1.13.1",
+      "statsmodels": "0.15.0"
+    },
+    "slurm_job_id": "111819"
+  },
+  "run_dir": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/111819/outputs/dfd50/evaluation/runs/dfd"
+}

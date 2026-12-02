@@ -25,7 +25,7 @@ def _confs(head: pd.DataFrame) -> list[str]:
 
 
 def _tasks(df):
-    order = ["Deepfakes", "Face2Face", "FaceSwap", "NeuralTextures", "any"]
+    order = ["Deepfakes", "Face2Face", "FaceSwap", "NeuralTextures", "DeepFakeDetection", "any"]
     return [t for t in order if t in set(df["task"])]
 
 

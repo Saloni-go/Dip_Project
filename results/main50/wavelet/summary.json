@@ -1,0 +1,16 @@
+{
+  "branch": "wavelet",
+  "config_hash": "e43e22559ecdf352",
+  "elapsed_s": 192.5,
+  "n_feature_columns": 246,
+  "n_rows": 6848,
+  "n_shards": 10,
+  "rows_by_method": {
+    "Deepfakes": 1600,
+    "Face2Face": 1024,
+    "FaceSwap": 1600,
+    "NeuralTextures": 1024,
+    "original": 1600
+  },
+  "slurm_job_id": "63868"
+}

@@ -90,6 +90,8 @@ def _process_video(rows: pd.DataFrame, root: Path, detector, fcfg: dict, ref: di
     records, crops, ref_map = [], [], {}
     for r in rows.to_dict("records"):
         fi = int(r["frame_index"])
+        # key of the crop-window reference: the matched moment (= frame_index unless a frame map is used)
+        mk = int(r["match_frame"]) if pd.notna(r.get("match_frame")) else fi
         rec = {k: r.get(k) for k in ("sample_id", "match_key", "target_id", "source_id", "role", "method",
                                      "compression", "rel_path", "frame_index", "timestamp_s", "split")}
         rec.update(status=None, detail=None, shard_row=-1, out_size=size, channel_order=CHANNEL_ORDER,
@@ -106,7 +108,7 @@ def _process_video(rows: pd.DataFrame, root: Path, detector, fcfg: dict, ref: di
             sel, n_conf, n_all = select_face(dets[fi], float(fcfg["min_confidence"]), fcfg["select"])
             rec.update(n_faces=n_all, n_faces_confident=n_conf, det_prob=sel.prob if sel else None)
         if ref is not None:  # manipulated frame, crop window taken from the original frame
-            src = ref.get(fi)
+            src = ref.get(mk)
             if sel is not None:
                 rec["self_det_prob"] = sel.prob
             if src is None:
@@ -130,7 +132,7 @@ def _process_video(rows: pd.DataFrame, root: Path, detector, fcfg: dict, ref: di
             face_box = sel.box
             cb = crop_box_for(face_box, w, h, scale, boundary)
             rec["box_source"] = "self"
-            ref_map[fi] = (face_box, cb)
+            ref_map[mk] = (face_box, cb)
         crop, interp = extract_crop(frame, cb, size, fcfg["interpolation"])
         cx, cy = (face_box[0] + face_box[2]) / 2, (face_box[1] + face_box[3]) / 2
         rec.update(status=STATUS_OK, face_x1=face_box[0], face_y1=face_box[1], face_x2=face_box[2],

@@ -1,0 +1,60 @@
+{
+  "log": "/home2/saloni.goyal/Dip_Project/logs/experiments_all_20261108-004025_job63993.log",
+  "results": {
+    "availability": {
+      "missing_rows": 0,
+      "videos": 250
+    },
+    "compression": {
+      "classes": {
+        "emerges": 247,
+        "no_signal": 5283,
+        "retained_unstable": 548,
+        "sign_flipped": 21,
+        "signal_lost": 1160,
+        "stable_retained": 1813
+      },
+      "levels": [
+        "c0",
+        "c23",
+        "c40"
+      ]
+    },
+    "controls": {
+      "failed": [],
+      "limitations": 0
+    },
+    "cross_method": {
+      "patterns": {
+        "mixed_sign": 229,
+        "none": 835,
+        "shared": 1129,
+        "specific": 1209
+      }
+    },
+    "decoding": {
+      "frame_count_mismatch_videos": 0,
+      "max_abs_time_error_s": 3.3333333604446125e-07,
+      "misaligned_frames": 355,
+      "n_probed": 20544,
+      "n_sampled": 20544,
+      "pict_type_share": {
+        "c0/I": 0.0045,
+        "c0/P": 0.9955,
+        "c23/B": 0.672,
+        "c23/I": 0.0045,
+        "c23/P": 0.3235,
+        "c40/B": 0.672,
+        "c40/I": 0.0045,
+        "c40/P": 0.3235
+      }
+    }
+  },
+  "steps": [
+    "availability",
+    "controls",
+    "cross_method",
+    "compression",
+    "decoding"
+  ]
+}

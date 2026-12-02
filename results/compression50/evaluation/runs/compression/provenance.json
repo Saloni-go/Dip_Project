@@ -1,0 +1,42 @@
+{
+  "created": "2026-11-08T00:30:07+0530",
+  "git": {
+    "commit": "1722b6d45edb423c4807319ce5b872598a11d8cd",
+    "dirty": true
+  },
+  "host": "gnode007",
+  "inputs": {
+    "colour": {
+      "bytes": 38553170,
+      "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/63992/outputs/compression50/colour/features.parquet",
+      "sha256": "8798c4f70dd87486b8e45d0a49534df1be0274889fd645a8e37cf9ee4bf3fc7c"
+    },
+    "resampling": {
+      "bytes": 1166859,
+      "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/63992/outputs/compression50/resampling/features.parquet",
+      "sha256": "b265816996672641d09465ed07cca2b5151792a11595ef4738b579e4f68397c8"
+    },
+    "spatial": {
+      "bytes": 87538711,
+      "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/63992/outputs/compression50/spatial/features.parquet",
+      "sha256": "24aee721ffde618e236e77b0c5da3b805ccb06918e0cee2b020b849c22d808de"
+    },
+    "wavelet": {
+      "bytes": 27739317,
+      "path": "/ssd_scratch/saloni.goyal/dip_ffpp/jobs/63992/outputs/compression50/wavelet/features.parquet",
+      "sha256": "a8dc645e5296d76f64d500c08c990cba7bdd781e63ce94162a86273c404aca7b"
+    }
+  },
+  "packages": {
+    "matplotlib": "3.9.2",
+    "numpy": "1.26.4",
+    "opencv-python-headless": "4.10.0",
+    "pandas": "2.2.2",
+    "pyarrow": "16.1.0",
+    "pywavelets": "1.6.0",
+    "scikit-image": "0.24.0",
+    "scipy": "1.13.1",
+    "statsmodels": "0.15.0"
+  },
+  "slurm_job_id": "63992"
+}

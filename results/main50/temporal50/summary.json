@@ -1,0 +1,42 @@
+{
+  "clips_status": {
+    "ok": 400
+  },
+  "faces": {
+    "boundary": "shift",
+    "detector": "mtcnn",
+    "enlarge": 1.3,
+    "output_size": 224
+  },
+  "git": {
+    "commit": "0372b5621f8f3e28529fd5809e80dc5241a3236e",
+    "dirty": true
+  },
+  "n_features": {
+    "temporal": 42,
+    "tstatic": 11
+  },
+  "n_rows": 1712,
+  "n_targets": 50,
+  "rows_by_method": {
+    "Deepfakes": 400,
+    "Face2Face": 256,
+    "FaceSwap": 400,
+    "NeuralTextures": 256,
+    "original": 400
+  },
+  "seconds": 229.0,
+  "settings": {
+    "band": [
+      0.6,
+      0.9
+    ],
+    "clip_length": 8,
+    "inner_frac": 0.5,
+    "margin_frames": 0,
+    "n_clips": 8,
+    "targets": null,
+    "workers": "auto"
+  },
+  "slurm_job_id": "111590"
+}

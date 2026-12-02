@@ -1,0 +1,13 @@
+{
+  "epsilon": 1.0,
+  "note": "real-vs-fake comparison of a contrario resampling measurements; thresholds other than epsilon=1 come from the reference code and are not calibrated for face crops",
+  "sources": [
+    "native"
+  ],
+  "status_counts": {
+    "native": {
+      "ok": 6272
+    }
+  },
+  "variant": "paper"
+}
