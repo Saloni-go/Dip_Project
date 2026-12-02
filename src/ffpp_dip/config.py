@@ -166,6 +166,15 @@ DEFAULTS: dict[str, Any] = {
         "profile_k": 20, "trajectory_k": 4,
         "plots": {"dir": "visualizations/experiments"},
     },
+    "temporal": {
+        # Clips of consecutive frames (same indices in the original and its fakes), one face window per clip
+        # detected on the original (no box jitter); features in temporal/features.py.
+        "n_clips": 8, "clip_length": 8, "margin_frames": 0,
+        "inner_frac": 0.5, "band": [0.6, 0.9],   # face core and ring around the face-box edge (crop fractions)
+        "targets": None,                  # None = every target of the study's manifest; or a list of ids (pilot)
+        "box_reference": None,            # e.g. c0: one window per clip from the c0 original, reused at every level
+        "workers": "auto",
+    },
     "combination": {
         # Do the four families carry more information together than alone? Cross-fitted models with folds
         # grouped by official split pair {a, b} (a_b contains b's face, so grouping by target alone would leak

@@ -28,7 +28,9 @@ FIGS = {
 # directory on ADA (the fix's outputs are there because /share1 was near its file quota).
 H = Path.home() / "dip_ffpp_results" / "comparison"
 EXTRA = {"main50/grid16_d_ratio.png": H / "main50" / "d_ratio.png",
-         "compression50/grid16_rates.png": H / "compression50" / "rates.png"}
+         "compression50/grid16_rates.png": H / "compression50" / "rates.png",
+         # Section II.16 (temporal analysis), written by scripts/temporal_summary.py
+         "compression50/temporal_key_effects.png": H.parent / "temporal_summary" / "compression50" / "key_effects.png"}
 for name, src in list(FIGS.items()) + list(EXTRA.items()):
     p = V / src
     if not p.is_file():

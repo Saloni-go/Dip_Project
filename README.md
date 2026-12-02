@@ -49,6 +49,7 @@ src/ffpp_dip/
   stats/ evaluation/   paired statistics, video-level inference, multiple testing, interpretation
   experiments/         cross-method, compression and decoding experiments
   combination/         families combined: cross-fitted models within / across compression levels
+  temporal/            clips of consecutive frames, one face window per clip, frame-to-frame features
   utils/               atomic writes, logging, storage/quota monitoring
   viz/                 shared figure style
 scripts/
@@ -321,7 +322,7 @@ See `configs/default.yaml` (commented). Key options: `dataset.compressions`,
 
 ## Tests
 
-`tests/` (pytest, 121 tests; `sbatch scripts/slurm/run_tests.sbatch`) cover every stage. The data-preparation
+`tests/` (pytest, 126 tests; `sbatch scripts/slurm/run_tests.sbatch`) cover every stage. The data-preparation
 tests build a synthetic FF++ tree with: valid pairs, a missing original (orphan fake), missing fakes, a missing
 method directory, a duplicate target id, random-bytes / truncated / empty videos, a frame-count mismatch
 (40 vs 36), a resolution mismatch, unexpected files and names. Each synthetic frame encodes its own index, so
@@ -344,7 +345,26 @@ python scripts/independent_findings.py --effects <evaluation run>/effects.parque
   --branch wavelet=<dir> --branch spatial=<dir> --branch resampling=<dir> --branch colour=<dir> --out <dir>
 ```
 
+## Temporal analysis (report Section II.16)
+
+`src/ffpp_dip/temporal/`: per video, 8 clips of 8 consecutive frames at identical indices in the original and its
+fakes (same usable pairs as main50); ONE crop window per clip, detected with MTCNN on the original's middle frame
+(and, with `temporal.box_reference: c0`, reused at c23 / c40), so there is no box jitter. Features per clip on the
+224 crops (YCrCb; face core and a control ring around the face): frame differences, second differences, change of
+the high-pass residual (texture flicker), residual after Farneback motion compensation, flow magnitude /
+smoothness, and SD / lag-1 change of 11 per-frame statistics (family `temporal`, `tp_*`); clip means of the same
+statistics as a static reference (family `tstatic`, `ts_*`). Statistics and combination as for the other families.
+Result: chroma-texture flicker in the face for all four methods (d_av 1.9-2.5 at c0), clip AUC 0.98-0.99 at c0;
+mostly removed by c23 / c40 except the Deepfakes brightness flicker.
+
+```bash
+STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/temporal_pilot.yaml           sbatch scripts/slurm/temporal.sbatch  # 10 ids
+STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/temporal50.yaml               sbatch scripts/slurm/temporal.sbatch  # ~5 min
+STORE_OUT=$HOME/dip_ffpp_results CONFIG=configs/temporal_compression50.yaml   sbatch scripts/slurm/temporal.sbatch  # c0/c23/c40
+python scripts/temporal_summary.py --eval <evaluation_temporal*/runs/<run>> --comb <combination_temporal*> --out <dir>
+```
+
 ## Possible extensions (not done)
 
 1. Recover the 36 excluded pairs (common-width crop / end-aligned offset) or show their exclusion is unbiased.
-2. Temporal analysis on consecutive-frame clips; cross-dataset validation (Celeb-DF, DFDC, DeeperForensics).
+2. Cross-dataset validation (Celeb-DF, DFDC, DeeperForensics); temporal analysis with longer clips or I-frame-aligned clips.
