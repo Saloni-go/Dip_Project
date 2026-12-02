@@ -1,0 +1,1332 @@
+\documentclass[manuscript,nonacm]{acmart}
+
+\settopmatter{printacmref=false,printfolios=true}
+\graphicspath{{figures/}{reference_check/}}
+\usepackage{array,placeins}
+\newlength{\paperTableWidth}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\renewcommand{\topfraction}{.9}
+\renewcommand{\bottomfraction}{.75}
+\renewcommand{\textfraction}{.1}
+\renewcommand{\floatpagefraction}{.68}
+\setlength{\emergencystretch}{2em}
+\citestyle{acmnumeric}
+
+\title{Classical Image-Processing Traces of Facial Deepfakes Under H.264 Compression}
+\author{Saloni Goyal}
+\affiliation{\institution{IIIT Hyderabad}\city{Hyderabad}\country{India}}
+\author{Nilanjana De}
+\affiliation{\institution{IIIT Hyderabad}\city{Hyderabad}\country{India}}
+\author{Shravani K}
+\affiliation{\institution{IIIT Hyderabad}\city{Hyderabad}\country{India}}
+\renewcommand{\shortauthors}{Goyal, De, and K}
+
+\begin{document}
+
+\begin{abstract}
+Facial manipulation can change local image statistics, but video encoding can produce similar changes. We measure Haar wavelet, multiscale spatial, spectral resampling, and colour-residual features on matched original and manipulated face crops from 50 FaceForensics++ targets at three compression levels. At the lossless FF++ encoding level (c0), 1,462 of 4,536 feature--method tests pass a dependence-robust false-discovery correction, while the median absolute effect among supported features is 0.13. For real frames versus any manipulation, a grouped logistic baseline achieves frame AUC 0.774 at c0 and 0.619 at c40. Suppressing the H.264 macroblock grid reduces the fraction of genuine c40 crops flagged as resampled from 32.6\% to 2.0\%. In ten held-out split pairs, the Deepfakes brightness-flicker gap between manipulated and original clips falls 78\% from c23 to c40. On Google/Jigsaw DeepFakeDetection, the corresponding brightness effect is near zero and a transferred single-frame classifier reaches AUC 0.58 at c23. These results identify interpretable manipulation cues, quantify their sensitivity to compression, and show the limits of using them across generators and datasets.
+\end{abstract}
+
+\keywords{deepfake analysis, image forensics, classical image processing, video compression, resampling, FaceForensics++}
+\maketitle
+
+\section{Introduction}
+Face manipulation changes image content through interpolation, appearance synthesis, rendering, and compositing. Each operation can leave a trace in edge structure, high-frequency energy, or colour statistics. A video codec can alter the same quantities. Consequently, a feature that separates manipulated and original frames under one encoding can weaken or change direction under another. FaceForensics++ (FF++) provides the matched originals, manipulation methods, and compression levels needed to test these effects \cite{rossler2019ffpp}.
+
+We examine three questions. First, which classical frame-level descriptors shift between matched original and manipulated faces, and how do the shifts vary across manipulation methods? Second, how much information do those descriptors carry for separating unseen original and manipulated videos, and how does that separation change with compression? Third, which apparent cues persist when we control for the codec or evaluate a second dataset? Consecutive-frame experiments provide a complementary test of whether compression also attenuates temporal traces.
+
+We contribute a matched comparison of four interpretable feature families, a controlled analysis of H.264 interference with spectral resampling detection, and a held-out test of brightness flicker. We evaluate separation using grouped classifiers on the extracted features and test transfer to Google/Jigsaw DeepFakeDetection (DFD) \cite{google2019deepfakes}. A small fixed-quantisation re-encoding experiment separates coding mode from the choice of frame type in the distributed videos.
+
+\section{Related Work}
+FF++ benchmarks facial manipulation detection across Deepfakes, Face2Face, FaceSwap, and NeuralTextures, with copies at different compression levels \cite{rossler2019ffpp}. Our feature definitions draw on four complementary lines of work. Marini et al. use per-channel Haar wavelet decomposition as input to a detector and evaluate cross-forgery generalisation \cite{marini2026wavelet}. Zhang et al. combine multiscale Laplacian residuals and learned features for detection and localisation \cite{zhang2025mlpn}. Talib et al. use high-pass signals from multiple colour spaces to study chrominance and luminance in detection \cite{talib2025colour}. We extract statistics from these representations and compare them on matched face regions.
+
+Li et al. detect resampling through correlations between patches of the Fourier spectrum and validate peaks using an \emph{a contrario} false-alarm criterion \cite{li2025resampling}. Their formulation addresses periodicities from JPEG encoding. We adapt the grid suppression to decoded H.264 video and measure how it affects genuine crops, manipulated crops, and resized controls. The analysis uses standard transforms and filtering operations \cite{gonzalez2018dip}, with learning limited to face localisation and the feature-combination probes.
+
+\section{Data and Experimental Design}
+\label{sec:design}
+Figure~\ref{fig:pipeline} shows the workflow. We first validate and pair the videos, then sample matched facial regions, extract descriptors, and aggregate evidence at the target or split-pair level. We use a ten-target pilot to verify the pipeline and repeat the same measurements on 50 targets. Table~\ref{tab:inventory} records what reaches the analysis in both stages.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{research_paper/pipeline.png}
+\caption{Pipeline from video pairing to paired statistical tests and grouped classification. Native and resized crops serve different measurement branches.}
+\Description{Four boxes connect pair validation, frame sampling and cropping, feature extraction, and evaluation.}
+\label{fig:pipeline}
+\end{figure}
+\begin{table}[!htbp]
+\caption{Pilot and main-study inventory, validation, and crop counts.}
+\label{tab:inventory}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-13pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.43771\paperTableWidth}>{\raggedright\arraybackslash}p{0.19202\paperTableWidth}>{\raggedright\arraybackslash}p{0.37027\paperTableWidth}@{}}
+\toprule
+\textbf{Item (c0)} & \textbf{Pilot} & \textbf{Main study} \\
+\midrule
+Videos downloaded and verified (byte-exact, decodable) & 50 & 250 (750 with c23/\allowbreak{}c40, 22 GB) \\
+Frames in the videos & 23,330 & 117,277 (287-1,496 per video) \\
+Resolutions & 6 & 12 (576x480 ... 1920x1080) \\
+Real/\allowbreak{}fake pairs usable /\allowbreak{} expected & 34 /\allowbreak{} 40 & 164 /\allowbreak{} 200 \\
+- excluded: width cropped to a multiple of 16 (Face2Face, NeuralTextures) & 4 & 32 \\
+- excluded: temporal alignment ambiguous & 2 & 4 \\
+Pairs of different length that align at offset 0 & 12 /\allowbreak{} 14 & 69 /\allowbreak{} 72 \\
+Video pairs per method (DF /\allowbreak{} F2F /\allowbreak{} FS /\allowbreak{} NT) & 10 /\allowbreak{} 7 /\allowbreak{} 10 /\allowbreak{} 7 & 50 /\allowbreak{} 32 /\allowbreak{} 50 /\allowbreak{} 32 \\
+Sampled face crops (32 frames per target) & 1,408 & 6,848 \\
+Faces detected & 1,408 /\allowbreak{} 1,408 & 6,848 /\allowbreak{} 6,848 (min confidence 0.970) \\
+Real/\allowbreak{}fake crop pairs & 1,088 & 5,248 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{FaceForensics++.}
+The main sample comprises the first 50 target videos in the FF++ file list, forming 25 official split pairs and including the 10 pilot targets. For each manipulation, we matched a fake to its target original. We retained 164 of 200 expected real/fake pairings after checking dimensions and frame alignment. Thirty-two exclusions involved width differences, concentrated in Face2Face and NeuralTextures, and four involved ambiguous temporal alignment. Appendix~\ref{app:pair-recovery} tests whether the excluded pairs can be recovered. The two directions of a swap can share face identities, so we keep each official split pair together in classifier evaluation.
+
+\begin{table}[t]
+\caption{Main FF++ study at c0. The same target set was used for the matched compression comparison.}
+\label{tab:data}
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Manipulation & Expected pairings & Usable pairings \\
+\midrule
+Deepfakes & 50 & 50 \\
+Face2Face & 50 & 32 \\
+FaceSwap & 50 & 50 \\
+NeuralTextures & 50 & 32 \\
+\midrule
+Total & 200 & 164 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pilot spans five official split pairs and all three compression levels. Its 150 files passed byte-size and decode checks. The fake filename identifies a target and a source. The target supplies the matched background and timing. We compare candidate offsets from $-3$ to $+3$ and an end-aligned offset using downsampled greyscale PSNR. Videos of different lengths can enter if the overlapping frames align. This retains 34 of the 40 candidate pilot pairs. Appendix~\ref{app:pilot} gives the media inventory, checks, and pilot results.
+
+\paragraph{Matched crops and compression.}
+We uniformly sampled 32 frame indices per target. MTCNN \cite{zhang2016mtcnn} localised the face in the original. We enlarged the detected box by a factor of 1.3, made it square, and used the same crop window for the paired fake and the c0, c23, and c40 copies. The study contained 6,848 face crops per level and 20,544 in total. Wavelet, spatial, and colour analyses use $224\times224$ crops. The resampling analysis uses native-resolution crops because resizing during preprocessing introduces a resampling trace of its own. We test these preprocessing-induced traces separately using resized positive controls. The c0 copies are lossless re-encodes of source footage that can already contain compression artifacts. The c23 and c40 copies have increasing H.264 compression.
+
+Figure~\ref{fig:crops} illustrates this procedure. In the main sample, 155 enlarged boxes exceeded the frame and were shrunk to fit. Every sampled crop has a detected face. The paired crop count is 5,248 per level because the same original can serve several manipulations. We retain the crop manifest and exclusion flags so that validation and sampling can be reproduced.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/crop_samples.jpg}
+\caption{Matched face preprocessing. From left, the full frame shows the MTCNN box in green, its enlarged square in yellow, and the applied crop in red. Subsequent columns show the original and the four matched manipulations. Blank cells are exclusions from the manifest.}
+\Description{Rows show the full image with overlaid boxes, then aligned crops for each available video.}
+\label{fig:crops}
+\end{figure}
+
+\paragraph{Temporal sampling.}
+For the main temporal analysis, we sampled eight eight-frame windows per video from equally spaced segments of the common frame range. We localised the face once per window on the c0 original and reused the window for all frames, labels, and compression levels.
+
+\paragraph{Independent checks.}
+The brightness-flicker holdout uses the first ten official FF++ test split pairs outside the main 50 targets. We selected three eight-frame clips per target, giving 60 matched clips per level across 20 targets. The c23 original supplied a fixed window for each matched clip at c23 and c40. For cross-dataset tests, we used 49 original/fake pairs from DFD at c23 and c40. DFD fakes can skip frames and start at different offsets, so we matched their frames to original frames using PSNR and temporal consistency. A DFD clip entered the temporal analysis only when all eight mapped original frames were consecutive. That check yielded 385 of 392 planned matched clips.
+
+\section{Feature Extraction}
+\label{sec:features}
+\paragraph{Wavelet.}
+We apply a one-level two-dimensional Haar transform to each RGB channel. Statistics of the LL, LH, HL, and HH bands capture coarse structure, directional detail, and diagonal detail. We summarise band distributions and energies, including the near-zero coefficient fraction, using 246 scalar descriptors.
+
+Each sub-band has size $112\times112$. We characterise its signed coefficients, their absolute magnitudes, relative energy, and sparsity. Figure~\ref{fig:haar-example} visualises these intermediate arrays on a matched pair. This example shows how local losses of diagonal detail can translate into an increase in near-zero HH coefficients.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/subbands_NeuralTextures.jpg}
+\caption{One real and NeuralTextures pair through the Haar branch. The top row shows the inputs and their absolute difference. The panels below show LL, LH, HL, and HH by channel and the change in coefficient magnitude. Blue indicates a decrease in the fake.}
+\Description{A real crop and matched fake are decomposed into four Haar bands for each RGB channel.}
+\label{fig:haar-example}
+\end{figure}
+
+\paragraph{Spatial.}
+We compute a Gaussian/Laplacian pyramid on luminance and measure gradient magnitudes and Laplacian responses across five scales. The 479 spatial descriptors include energy, distribution percentiles, edge density, and orientation summaries. This representation lets us compare changes in fine boundaries and broader facial structure.
+
+The pyramid has resolutions 224, 112, 56, 28, and 14 pixels along each axis. At each level we measure Laplacian residuals and Sobel gradient magnitude and orientation. Scale zero measures the finest texture. Figure~\ref{fig:pyramid-profile} shows how the profile varies by manipulation in the pilot.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/scale_profile.png}
+\caption{Pilot scale profiles of Laplacian residual and gradient energy. Level zero is the finest pyramid scale. Each curve describes the effect for one manipulation.}
+\Description{The panels compare paired effects across five pyramid scales for residuals and gradients.}
+\label{fig:pyramid-profile}
+\end{figure}
+
+\paragraph{Resampling.}
+We compute a total-variation residual on the native crop and search for local maxima of patch correlation in the Fourier spectrum along each axis \cite{li2025resampling}. Horizontal and vertical consistency and the number of false alarms (NFA) define significant peaks. We retain 17 continuous or decision descriptors. The comparison uses the original $kN/8$ grid suppression and a codec-aware variant that also suppresses odd multiples of $N/16$, where $N$ is the analysed image width or height. The detection rate refers to the NFA criterion $\epsilon=1$ in both variants.
+
+Figure~\ref{fig:resampling-example} traces the spectral pipeline on a matched pair. Content suppression is followed by a two-dimensional DFT, Pearson correlations of non-overlapping spectral patches, a local-peak count, and a binomial false-alarm score. We record the score and location of the most significant peak. A candidate from one axis must be consistent with the other axis. The 224-pixel resize serves as a positive control to measure sensitivity to known interpolation. Appendix~\ref{app:resampling} shows reproduction of the reference curves and the original detector rates.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/resampling_example_NeuralTextures.jpg}
+\caption{One matched real and NeuralTextures example through the resampling branch. The panels show the native crop, total-variation residual, spectrum, and false-alarm curves along both axes and after cross-validation. The dashed line is the decision threshold.}
+\Description{The two processing rows illustrate how a crop becomes a spectrum and a set of false-alarm curves.}
+\label{fig:resampling-example}
+\end{figure}
+
+\paragraph{Colour.}
+We extract luminance and chrominance components from YCbCr, CIELAB, and HSV and compute residuals with the four-neighbour high-pass kernel
+\begin{equation}
+K=\begin{bmatrix}0&-1&0\\-1&4&-1\\0&-1&0\end{bmatrix}.
+\end{equation}
+We compute 392 descriptors of channels and residuals, including energy, higher moments, quantiles, and histograms. Distribution analyses include normalised Wasserstein distances and comparisons with real-versus-real colour histograms, which estimate variation unrelated to manipulation.
+
+We distinguish luminance channels (Y, L, V), chrominance channels (Cb, Cr, a, b, H, S), and RGB reference channels. Signed residuals are computed without clipping. Fixed-bin histograms capture the channel and residual distributions, and we use consecutive sampled frames from each original to establish a real-versus-real baseline. Figure~\ref{fig:colour-channels} shows the pilot effects by channel group.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/luma_vs_chroma.png}
+\caption{Pilot colour effects grouped by luminance, chrominance, and RGB, for raw channels and high-pass residuals. Bars show median and maximum absolute paired effect sizes.}
+\Description{Colour feature groups are compared across the four manipulation methods.}
+\label{fig:colour-channels}
+\end{figure}
+
+\paragraph{Temporal descriptors.}
+The clip analysis distinguishes spatial structure averaged over eight frames from changes between adjacent frames. It includes high-pass texture differences, lag-one changes in colour and brightness, and absolute luminance residuals after optical-flow warping. The held-out brightness descriptor is
+\begin{equation}
+  F_Y=\frac{1}{T-1}\sum_{t=2}^{T}|\mu_t-\mu_{t-1}|,\qquad T=8,
+  \label{eq:flicker}
+\end{equation}
+where $\mu_t$ is mean luminance in the face core of frame $t$. $F_Y$ is expressed in 8-bit luminance units per frame step.
+
+To control for crop jitter, the same face window is used across all eight frames. We measure changes in a central face core and use a ring around the box as a control. For motion compensation, Farneback optical flow estimates the displacement of the preceding frame before computing the absolute luma residual. Figure~\ref{fig:temporal-example} illustrates both temporal change maps.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.72\linewidth,height=.73\textheight,keepaspectratio]{main50/temporal_flicker.png}
+\caption{One matched clip from FF++ target 035, frames 185--192, with a common crop. The middle column maps Cr high-pass changes and the right column maps luma differences after motion compensation. Colour scales are shared within a column. The dashed square marks the face core and the dotted squares bound the control ring.}
+\Description{Rows show the original and four manipulations, with their mean temporal change maps.}
+\label{fig:temporal-example}
+\end{figure}
+
+\section{Evaluation Protocol}
+\label{sec:evaluation}
+\subsection{Paired effects and uncertainty}
+For a feature $f$, we average paired fake-minus-original frame differences within each target. We test the mean of those differences using two-sided sign flips. The test enumerates signs for up to 16 target pairs and uses 10,000 random assignments above that count. Video-pair bootstrap intervals use 2,000 resamples. We compute the standardised effect
+\begin{equation}
+  d_{\mathrm{av}} = \frac{\overline{f}_{\mathrm{fake}}-\overline{f}_{\mathrm{real}}}
+  {\sqrt{(s_{\mathrm{fake}}^2+s_{\mathrm{real}}^2)/2}},
+\end{equation}
+where the means and standard deviations are computed over video-level summaries. Support requires at least five target pairs, a Benjamini--Hochberg adjusted $q$ below .05 within the feature family, method, and compression level, and a bootstrap interval for mean difference that excludes zero \cite{benjamini1995fdr}. We also report Benjamini--Yekutieli results for dependence among features \cite{benjamini2001dependency}. The two held-out flicker comparisons average effects within each official split pair and use exact split-pair sign flips with Holm correction.
+
+Table~\ref{tab:cluster-tests} and Figure~\ref{fig:main-clustering} quantify the cost of treating repeated frames as independent. At c0, a naive frame-level Wilcoxon test returns 3,774 nominal findings from the main sample. The paired target-level decision rule supports 1,771, and 1,462 meet the BY threshold. The median design effect is 21.5 with 32 sampled frames, which corresponds to about 1.5 independent frame observations per video.
+\begin{table}[!htbp]
+\caption{Comparison of naive frame-level and paired target-level significance at c0.}
+\label{tab:cluster-tests}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-13pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.58987\paperTableWidth}>{\raggedright\arraybackslash}p{0.20507\paperTableWidth}>{\raggedright\arraybackslash}p{0.20507\paperTableWidth}@{}}
+\toprule
+\textbf{Test level (c0, 4,536 tests)} & \textbf{Pilot} & \textbf{Main study} \\
+\midrule
+Frame-level Wilcoxon, frames as independent (naive) & 3,384 & 3,774 \\
+Video-level sign-flip test, raw p \textless{} 0.05 & 1,299 & 2,123 \\
+Supported (BH q \textless{} 0.05 + bootstrap CI excludes 0) & 467 & 1,771 \\
+Benjamini-Yekutieli q \textless{} 0.05 (arbitrary dependence) & 0 & 1,462 \\
+Holm (family-wise) \textless{} 0.05 & 0 & 1,172 \\
+Median ICC of frame differences /\allowbreak{} design effect & 0.53 /\allowbreak{} 17.5 & 0.66 /\allowbreak{} 21.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.68\linewidth,height=.73\textheight,keepaspectratio]{main50/clustering_c0.png}
+\caption{Main study at c0. Frame-level and target-level tests give different significance estimates when many sampled frames come from the same video.}
+\Description{The scatter compares naive frame-level significance with paired target-level significance.}
+\label{fig:main-clustering}
+\end{figure}
+
+\subsection{Predictive utility and transfer}
+We use L2-regularised logistic regression to measure information in individual features, feature families, and their combination. For the single-feature baseline, selection and orientation are determined on the training fold. The outer evaluation uses five folds repeated three times with whole official split pairs kept together. Scaling and regularisation selection use training data, with the latter selected by inner grouped cross-validation. We report area under the ROC curve (AUC) for individual frames or clips and cluster-bootstrap intervals over split pairs. Video AUC uses the mean score of the sampled frames or clips. The cross-dataset comparison trains on one dataset and scores the other at the same compression level.
+
+\subsection{Controlled codec pilot}
+The c23 and c40 originals and fakes in the held-out subset share one to three I-frames per target. We therefore used controlled re-encoding to obtain an intra-only comparison. The pilot uses the first 96 decoded c0 frames of 24 videos from six FF++ split pairs. For each source, FFmpeg/libx264 produces an all-intra copy and an inter-frame copy at nominal QP 35 with the same preset and pixel format. Scene-cut insertion and adaptive quantisation are disabled. At indices 12, 36, 60, and 84, we verify matching presentation timestamps and confirm the samples are I-frames in the all-intra copies and P- or B-frames in the inter copies. We reuse the crop from the c0 original. We measure absolute drift from c0 for Cr high-pass residual magnitude and luma Haar HH energy. The experiment holds quantisation settings fixed and allows file size to vary.
+
+\section{Results}
+\subsection{Single-frame cues vary by manipulation}
+With the original spectral grid setting at c0, 1,771 of 4,536 feature--method tests meet the support criterion, and 1,462 reach the Benjamini--Yekutieli threshold. The median supported $|d_{\mathrm{av}}|$ is 0.13, and the typical real and fake feature distributions overlap substantially. Within-video frame differences have a median intraclass correlation of 0.66 in the main c0 study, making frame-level tests sensitive to dependence. The count of supported differences falls to 1,742 after revising the resampling grid rule.
+
+Face2Face has 362 supported spatial features across Laplacian and gradient scales. Of the 55 supported wavelet features for FaceSwap, 42 come from the HH band. FaceSwap has one supported spatial feature. Changes from NeuralTextures span all four families and include chrominance residual texture. Across the four methods, no single-frame feature meets the support criterion with the same direction. Figures~\ref{fig:effects} and~\ref{fig:specificity} show the effect-size distributions and the number of effects shared across methods.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{main50/effect_by_family_c0.png}
+\caption{Distribution of absolute paired effect sizes at c0, by feature family and manipulation. Most features exhibit small shifts.}
+\Description{Four sets of box plots compare wavelet, spatial, resampling, and colour effects.}
+\label{fig:effects}
+\end{figure}
+
+Table~\ref{tab:supported} gives the method-by-family counts. Of the 467 pilot findings, 432 remain supported in the expanded sample and 457 retain their direction. NeuralTextures increases near-zero blue HH coefficients and changes fine gradients. Cr high-pass residual kurtosis has $d_{\mathrm{av}}=0.72$ for Face2Face and 0.59 for FaceSwap. On the aggregate colour-histogram comparison, NeuralTextures has a median chrominance-residual distance 5.77 times the real-versus-real baseline. Its raw chrominance distance is 0.50 times that baseline (Figure~\ref{fig:colour-hist}). These measurements distinguish changes in fine texture from shifts in the raw channel values.
+\begin{table}[!htbp]
+\caption{Main-study c0 support counts. Parentheses give counts under the dependence-robust BY threshold.}
+\label{tab:supported}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-25pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29645\paperTableWidth}>{\raggedright\arraybackslash}p{0.16738\paperTableWidth}>{\raggedright\arraybackslash}p{0.16738\paperTableWidth}>{\raggedright\arraybackslash}p{0.15833\paperTableWidth}>{\raggedright\arraybackslash}p{0.21046\paperTableWidth}@{}}
+\toprule
+\textbf{Supported features (BY-robust)} & \textbf{Deepfakes (50)} & \textbf{Face2Face (32)} & \textbf{FaceSwap (50)} & \textbf{NeuralTextures (32)} \\
+\midrule
+Wavelet (246) & 128 (109) & 154 (133) & 55 (18) & 177 (166) \\
+Spatial (479) & 71 (57) & 362 (311) & 1 (0) & 221 (191) \\
+Resampling (17) & 10 (9) & 14 (11) & 14 (12) & 13 (13) \\
+Colour (392) & 112 (98) & 172 (139) & 66 (34) & 201 (161) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{main50/pattern_counts.png}
+\caption{Single-frame feature patterns in the main c0 study. A shared effect requires the same direction across methods. No feature meets this criterion for all four methods.}
+\Description{Stacked bars show shared, method-specific, opposite-sign, and unsupported features by family.}
+\label{fig:specificity}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{main50/hist_distance_ratio.png}
+\caption{Colour histogram distances relative to natural variation. Each cell shows the log-base-two ratio of the paired real/fake distance to the real-versus-real baseline.}
+\Description{The heatmap distinguishes changes in raw channel histograms from changes in high-pass residuals.}
+\label{fig:colour-hist}
+\end{figure}
+
+\subsection{Encoding can produce false resampling alarms}
+With the $N/8$ rule, 32.6\% of original c40 crops meet the resampling criterion. Detected peaks concentrate at odd multiples of $N/16$. Extending grid suppression reduces this rate to 2.0\% (Figure~\ref{fig:grid}). At c0 the genuine-crop rate falls from 8.4\% to 1.5\%, while NeuralTextures remains detectable in 42.8\% of crops, compared with 46.9\% before the change. After suppression, the compressed NeuralTextures rates are close to the original rates. The positive controls also show a cost: the expected known resize peak is the most significant in 27--33\% of the controls with suppression, down from 39--48\%. The correction trades some sensitivity for fewer codec-induced alarms.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{compression50/grid16_rates.png}
+\caption{Detection rates with 8- and 16-pixel grid suppression, with Wilson 95\% intervals. The largest reduction on genuine crops occurs at c40, from 32.6\% to 2.0\%.}
+\Description{Paired bars show original and revised resampling rates for each compression level.}
+\label{fig:grid}
+\end{figure}
+
+Before grid suppression, 84\% of flagged genuine c0 crops have their strongest peak at an odd multiple of $N/16$. The corresponding share for NeuralTextures is 8\%. Figure~\ref{fig:grid-positions} shows the change in peak locations after correction, and Table~\ref{tab:grid-rates} reports rates for every category and level.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{main50/grid16_d_ratio.png}
+\caption{Selected spectral distances in native c0 crops before and after excluding odd multiples of the 16-pixel grid. Dotted guides show the newly excluded positions.}
+\Description{Paired histograms show the effect of the rule on the four manipulation categories and on originals.}
+\label{fig:grid-positions}
+\end{figure}
+\begin{table}[!htbp]
+\caption{Resampling detection rates before and after 16-pixel grid suppression.}
+\label{tab:grid-rates}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.31370\paperTableWidth}>{\raggedright\arraybackslash}p{0.12563\paperTableWidth}>{\raggedright\arraybackslash}p{0.13050\paperTableWidth}>{\raggedright\arraybackslash}p{0.13121\paperTableWidth}>{\raggedright\arraybackslash}p{0.13073\paperTableWidth}>{\raggedright\arraybackslash}p{0.16824\paperTableWidth}@{}}
+\toprule
+\textbf{Crops detected (epsilon = 1), before -\textgreater{} after the fix} & \textbf{Real} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} \\
+\midrule
+c0 & 8.4\% -\textgreater{} 1.5\% & 6.1\% -\textgreater{} 1.1\% & 5.4\% -\textgreater{} 1.0\% & 4.1\% -\textgreater{} 1.2\% & 46.9\% -\textgreater{} 42.8\% \\
+c23 & 9.8\% -\textgreater{} 1.6\% & 9.8\% -\textgreater{} 1.4\% & 10.2\% -\textgreater{} 1.3\% & 8.6\% -\textgreater{} 1.5\% & 15.7\% -\textgreater{} 1.4\% \\
+c40 & 32.6\% -\textgreater{} 2.0\% & 33.5\% -\textgreater{} 2.0\% & 41.5\% -\textgreater{} 2.1\% & 33.1\% -\textgreater{} 1.2\% & 42.3\% -\textgreater{} 2.0\% \\
+Detections at odd k/\allowbreak{}16 before the fix (c0 /\allowbreak{} c23 /\allowbreak{} c40) & 80 /\allowbreak{} 83 /\allowbreak{} 96\% & 83 /\allowbreak{} 87 /\allowbreak{} 95\% & 84 /\allowbreak{} 89 /\allowbreak{} 97\% & 63 /\allowbreak{} 82 /\allowbreak{} 98\% & 5 /\allowbreak{} 87 /\allowbreak{} 97\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Compression weakens single-frame separation}
+Table~\ref{tab:aucs} reports the real-versus-any-fake task. With grid suppression, all-family frame AUC falls from 0.774 at c0 to 0.619 at c40. At c0 the colour family alone reaches 0.808, while the in-fold single-feature baseline reaches 0.606. Models trained at c0 also lose separation when they are evaluated at c40. Separate video-level analysis finds that many feature differences survive compression, especially in spatial descriptors for Face2Face. Their survival as paired effects can coexist with weak absolute separation across videos.
+
+\begin{table}[t]
+\caption{Real-versus-any-fake AUC within each compression level. Frame scores with all four families use grid suppression. Parentheses show 95\% split-pair bootstrap intervals. Clip models use the same eight-frame windows for the static and temporal feature sets.}
+\label{tab:aucs}
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Input and feature set & c0 & c23 & c40 \\
+\midrule
+Frames, all families & .774 (.742--.814) & .636 (.605--.673) & .619 (.584--.660) \\
+Frames, colour only & .808 (.780--.842) & .585 (.552--.621) & .567 (.542--.597) \\
+Frames, best single & .606 (.581--.628) & .607 (.583--.631) & .598 (.571--.625) \\
+Clips, static means & .731 (.697--.777) & .641 (.607--.684) & .649 (.603--.705) \\
+Clips, temporal & .992 (.986--.997) & .799 (.767--.825) & .672 (.639--.709) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The paired-effect trajectories also depend on the method. FaceSwap wavelet support falls from 55 features at c0 to eight at c23 and zero at c40. Face2Face retains 320 supported spatial features at c40 (Table~\ref{tab:support-compression}). Using the original grid rule, the combined in-level and transfer probes show that encoding level changes both the strength of separation and the usefulness of training data from a different level (Figure~\ref{fig:auc-by-compression}). Appendix~\ref{app:classification} gives family ablations and transfer matrices, including the effect of the grid correction.
+\begin{table}[!htbp]
+\caption{Support counts by family and compression level, using the original grid rule.}
+\label{tab:support-compression}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-19pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.38894\paperTableWidth}>{\raggedright\arraybackslash}p{0.21171\paperTableWidth}>{\raggedright\arraybackslash}p{0.20372\paperTableWidth}>{\raggedright\arraybackslash}p{0.19563\paperTableWidth}@{}}
+\toprule
+\textbf{Supported features} & \textbf{c0} & \textbf{c23} & \textbf{c40} \\
+\midrule
+Wavelet - Deepfakes /\allowbreak{} Face2Face /\allowbreak{} FaceSwap /\allowbreak{} NeuralTextures & 128 /\allowbreak{} 154 /\allowbreak{} 55 /\allowbreak{} 177 & 113 /\allowbreak{} 138 /\allowbreak{} 8 /\allowbreak{} 165 & 86 /\allowbreak{} 89 /\allowbreak{} 0 /\allowbreak{} 138 \\
+Spatial - Deepfakes /\allowbreak{} Face2Face /\allowbreak{} FaceSwap /\allowbreak{} NeuralTextures & 71 /\allowbreak{} 362 /\allowbreak{} 1 /\allowbreak{} 221 & 67 /\allowbreak{} 362 /\allowbreak{} 2 /\allowbreak{} 217 & 52 /\allowbreak{} 320 /\allowbreak{} 0 /\allowbreak{} 180 \\
+Colour - Deepfakes /\allowbreak{} Face2Face /\allowbreak{} FaceSwap /\allowbreak{} NeuralTextures & 112 /\allowbreak{} 172 /\allowbreak{} 66 /\allowbreak{} 201 & 117 /\allowbreak{} 152 /\allowbreak{} 0 /\allowbreak{} 207 & 84 /\allowbreak{} 133 /\allowbreak{} 0 /\allowbreak{} 144 \\
+Resampling - all methods & 51 & 3 & 9 \\
+All (BY-robust) & 1,771 (1,462) & 1,551 (1,276) & 1,235 (962) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{compression50/combination_vs_compression.png}
+\caption{Frame AUC across compression levels by manipulation. Curves compare the in-fold best single feature, separate families, and combined models. Uses the original grid rule. Table~\ref{tab:aucs} gives the final grid-suppressed mixed-method results.}
+\Description{Five panels show changes in AUC as compression increases.}
+\label{fig:auc-by-compression}
+\end{figure}
+
+\subsection{Brightness flicker survives heavy compression on FF++}
+The eight-frame temporal model reaches clip AUC 0.992 at c0, compared with 0.731 for static means computed over the same clips. The gap narrows at c40 (0.672 versus 0.649). At c0, Cr high-pass texture changes more between frames in manipulated clips for all four methods, with $d_{\mathrm{av}}$ ranging from 1.89 to 2.52. The range falls to $-0.03$ to 0.15 at c40.
+
+In the matched analysis, the Deepfakes fake-minus-original brightness-flicker gap has standardised effect $d_{\mathrm{av}}=2.14$ at c23 and 0.71 at c40. The fall is confirmed on the ten held-out split pairs. The mean gap drops from 0.864 to 0.187 in the units of Eq.~\ref{eq:flicker}, a reduction of 78\% (Figure~\ref{fig:flicker}). All ten split pairs show a reduction (Holm-adjusted $p=0.0039$). Nine have a positive c40 gap, and the split-pair mean is 0.187 (95\% CI [0.068, 0.324], adjusted $p=0.0117$).
+
+When each c40 video supplies its own crop windows, brightness flicker alone achieves video AUC 0.825 on the same 40 videos. A static logistic model fitted on a separate six-split-pair sample yields 0.773. The paired interval for the AUC difference is $[-0.093,0.173]$, leaving the predictive advantage uncertain.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{flicker_holdout/brightness_flicker_gap.png}
+\caption{Held-out Deepfakes brightness-flicker gap. Each line joins the c23 and c40 mean difference for one official split pair. The thick line is the mean across the ten held-out pairs.}
+\Description{All ten lines slope downward. The split-pair mean falls from 0.864 to 0.187 luminance units per frame step.}
+\label{fig:flicker}
+\end{figure}
+
+Figure~\ref{fig:temporal-effects} and Table~\ref{tab:temporal-key} show how the temporal effects differ by method, level, and measurement region. At c0 the control ring has much smaller Cr texture changes for Deepfakes, Face2Face, and FaceSwap than the face core. NeuralTextures also changes the ring at c0. The ring comparison helps locate the trace and shows the extent of the affected region can vary by method. Table~\ref{tab:holdout-tests} reports the two comparisons for the held-out FF++ sample.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{compression50/temporal_key_effects.png}
+\caption{Paired temporal effects across compression levels. Filled points meet the support criterion. The panels include face-core traces and measurements on the surrounding ring.}
+\Description{Intervals show how texture flicker, brightness flicker, motion residuals, and ring controls change with compression.}
+\label{fig:temporal-effects}
+\end{figure}
+\begin{table}[!htbp]
+\caption{Key paired temporal effect sizes, ordered c0, c23, and c40.}
+\label{tab:temporal-key}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-25pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.31456\paperTableWidth}>{\raggedright\arraybackslash}p{0.15891\paperTableWidth}>{\raggedright\arraybackslash}p{0.17826\paperTableWidth}>{\raggedright\arraybackslash}p{0.16544\paperTableWidth}>{\raggedright\arraybackslash}p{0.18282\paperTableWidth}@{}}
+\toprule
+\textbf{Effect size d\_\allowbreak{}av (fake - real, video level), c0 /\allowbreak{} c23 /\allowbreak{} c40} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} \\
+\midrule
+Cr texture flicker, face core (change of the Cr high-pass residual) & 1.99 /\allowbreak{} 0.36 /\allowbreak{} 0.10 & 1.90 /\allowbreak{} 0.06 /\allowbreak{} 0.09 & 2.52 /\allowbreak{} 0.62 /\allowbreak{} 0.15 & 1.89 /\allowbreak{} -0.20 /\allowbreak{} -0.03 \\
+Brightness flicker, face core (lag-1 change of mean Y) & 2.60 /\allowbreak{} 2.14 /\allowbreak{} 0.71 & -0.18 /\allowbreak{} -0.19 /\allowbreak{} -0.24 & 0.61 /\allowbreak{} 0.32 /\allowbreak{} -0.05 & -0.26 /\allowbreak{} -0.19 /\allowbreak{} -0.16 \\
+Change after motion compensation, face core & 1.57 /\allowbreak{} 1.08 /\allowbreak{} 0.02 & -0.51 /\allowbreak{} -0.45 /\allowbreak{} -0.39 & 1.53 /\allowbreak{} 1.04 /\allowbreak{} 0.19 & -0.34 /\allowbreak{} -0.49 /\allowbreak{} -0.30 \\
+Control: Cr change in the ring around the face & 0.01 /\allowbreak{} 0.05 /\allowbreak{} 0.03 & 0.02 /\allowbreak{} 0.03 /\allowbreak{} 0.01 & 0.04 /\allowbreak{} 0.05 /\allowbreak{} 0.04 & 0.54 /\allowbreak{} -0.01 /\allowbreak{} 0.01 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[!htbp]
+\caption{Held-out tests of the c40 brightness-flicker gap and of its decrease from c23.}
+\label{tab:holdout-tests}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-25pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.24962\paperTableWidth}>{\raggedright\arraybackslash}p{0.23316\paperTableWidth}>{\raggedright\arraybackslash}p{0.19014\paperTableWidth}>{\raggedright\arraybackslash}p{0.22479\paperTableWidth}>{\raggedright\arraybackslash}p{0.10229\paperTableWidth}@{}}
+\toprule
+\textbf{Comparison} & \textbf{Mean gap or reduction} & \textbf{95\% bootstrap CI} & \textbf{Positive split pairs} & \textbf{Holm p} \\
+\midrule
+c40 fake minus original & 0.187 & [0.068, 0.324] & 9/\allowbreak{}10 & 0.0117 \\
+c23 gap minus c40 gap & 0.678 & [0.475, 0.915] & 10/\allowbreak{}10 & 0.0039 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Feature drift in the controlled codec pilot}
+At fixed QP 35, all-intra and inter-frame coding yield mean Cr drift of 0.330 and 0.200, respectively. Inter-frame coding gives lower Cr drift in all six split pairs. Luma Haar HH drift averages 0.516 and 0.447, with three split pairs favouring each mode. The c0 Cr fake-minus-original gap is +0.049 and approaches zero in both modes. The Haar HH gap remains negative in both. The all-intra outputs occupy 27.48 MB and the inter-frame outputs 2.18 MB. These values demonstrate that feature drift depends on encoding mode at the tested QP. The frame-type differences observed in the distributed FF++ encodes also reflect the encoder's frame selection and quantisation.
+
+Table~\ref{tab:codec-table} and Figure~\ref{fig:codec-drift} summarise drift over the 48 matched real/fake frame pairs per mode. The Haar HH fake-minus-original gap is $-2.619$ at c0, $-1.861$ with all-intra coding, and $-2.018$ with inter-frame coding. This gap measures the separation between the two classes. Drift measures how far either class moves from its c0 values.
+\begin{table}[!htbp]
+\caption{Mean descriptor drift from c0 in the controlled six-split-pair codec pilot.}
+\label{tab:codec-table}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-19pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.26999\paperTableWidth}>{\raggedright\arraybackslash}p{0.19436\paperTableWidth}>{\raggedright\arraybackslash}p{0.20876\paperTableWidth}>{\raggedright\arraybackslash}p{0.32688\paperTableWidth}@{}}
+\toprule
+\textbf{Descriptor} & \textbf{All-intra mean drift} & \textbf{Inter-frame mean drift} & \textbf{Split pairs with less drift in all-intra} \\
+\midrule
+Cr high-pass residual magnitude & 0.330 & 0.200 & 0/\allowbreak{}6 \\
+Luma Haar HH energy & 0.516 & 0.447 & 3/\allowbreak{}6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.89\linewidth,height=.73\textheight,keepaspectratio]{research_paper/codec_drift.png}
+\caption{Mean absolute descriptor drift from decoded c0 after all-intra and inter-frame coding at nominal QP 35. The six-split-pair pilot reports different descriptors on their native scales.}
+\Description{The plot shows Cr drift 0.330 versus 0.200 and Haar HH drift 0.516 versus 0.447 for all-intra and inter encodes.}
+\label{fig:codec-drift}
+\end{figure}
+
+\subsection{Cross-dataset transfer}
+On DFD at c23, 98\% of the supported FF++ Deepfakes feature effects have the same sign, and 92\% achieve support in the same direction. A transferred FF++ model trained against all fake methods attains frame AUC 0.58 at c23 and 0.53 at c40. At c23, restricting the FF++ training task to Deepfakes yields frame AUC 0.56 and a clip model reaches 0.70. DFD fakes show reduced fine spatial and temporal detail, with near-zero brightness-flicker effects ($d_{\mathrm{av}}=0.02$ at c23 and 0.00 at c40). Agreement in paired feature effects can coexist with weak transfer of absolute predictions.
+
+The effect scatter in Figure~\ref{fig:dfd-effects} and the clip-transfer intervals in Figure~\ref{fig:dfd-clips} show the different levels of agreement. The model trained on DFD and tested on FF++ Deepfakes at c23 reaches clip AUC 0.84. Appendix~\ref{app:external} reports frame and clip results by training direction and the paired feature replication counts.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{dfd50/replication_scatter.png}
+\caption{Paired c23 feature effects on FF++ and DFD. Each point is one feature. The plot shows FF++ Deepfakes and NeuralTextures, the two methods with the largest same-direction replication on DFD.}
+\Description{Scatter plots contrast same-direction and opposite-direction shifts across datasets.}
+\label{fig:dfd-effects}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{dfd50/temporal_transfer.png}
+\caption{FF++ clip models evaluated on DFD at c23 and c40. Features include temporal changes and static clip means. Purple indicates the within-DFD cross-fitted baseline.}
+\Description{The plot compares clip AUCs and cluster-bootstrap intervals across the transfer tasks.}
+\label{fig:dfd-clips}
+\end{figure}
+
+\FloatBarrier
+\section{Discussion and Limitations}
+Suppressing the codec grid reduced false resampling alarms, and the held-out experiment measured the decline of Deepfakes brightness flicker under heavier compression. Together they show two routes by which compression changes forensic evidence. It can create periodic structure that resembles a manipulation cue, and it can attenuate an existing signal. Evaluating both the individual feature and its predictive use makes these cases distinguishable.
+
+The FF++ sample covers 50 main targets, and the alignment exclusions reduce the sample sizes for Face2Face and NeuralTextures. The follow-up recovers unique crop and timing mappings for 34 of the 36 exclusions at c23 and 30 at c40. The main estimates use the original cohort. A reanalysis of the recovered sample is needed to quantify any selection bias. The main feature analysis accounts for dependence among frames from the same target. Reciprocal targets may still share content or identities, and the classifier validation and held-out experiment address that dependence by grouping official split pairs. Counted feature effects can be redundant because related descriptors share a filter or a scale.
+
+The matched comparisons use crop locations from the original, while the separate video scoring check extracts crops independently. These setups answer different questions about alignment-controlled effects and about single-input ranking. The held-out brightness comparison covers one manipulation, and the fixed-QP pilot covers six split pairs and one QP at unequal output sizes. DFD has one generator and is evaluated here only at c23 and c40. The spectral positive controls show the sensitivity cost of suppressing candidate peaks close to the codec grid. Together these constraints bound the generality of the measured effects and of any detection claim.
+
+\section{Conclusion}
+Classical image processing captures reproducible, method-dependent shifts in matched fake faces. Colour residuals and spatial structure help rank real and fake frames, with markedly weaker separation under heavy compression. H.264-aware grid suppression removes most false resampling alarms while retaining much of the c0 NeuralTextures signal. Deepfakes brightness flicker survives in held-out FF++ pairs at c40 with a substantially smaller effect than at c23. DFD exhibits a different temporal pattern. The combined evidence supports classical features as interpretable measurements of manipulation and compression, with their predictive utility dependent on encoding and data source.
+
+\section*{Code and Data Availability}
+Appendices~\ref{app:pilot}--\ref{app:repro} provide the detailed material for reproducing and interpreting the experiments. The analysis code, configuration files, and aggregate results are in the \href{https://github.com/Saloni-go/Dip_Project}{project repository}. The four configurations under \path{configs/} are \path{main50.yaml}, \path{compression50_grid16.yaml}, \path{temporal_compression50.yaml}, and \path{flicker_holdout.yaml}. The fixed-QP pilot uses \path{scripts/iframe_codec_pilot.py}. FF++ and DFD videos are available through their dataset providers.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{research_paper}
+
+\appendix
+\section{Pilot Design and Diagnostic Results}
+\label{app:pilot}
+The pilot used the first ten entries of the FF++ file list, five reciprocal split pairs. The IDs were 585, 599, 469, 481, 183, 253, 672, 720, 866, and 878. The four width exclusions came from Face2Face and NeuralTextures. Two more pairs failed the temporal alignment check. The remaining videos yielded 1,408 crops per level, with 1,088 matched original/fake comparisons.
+
+\subsection{Media and crop validation}
+Tables~\ref{tab:pilot-media} and~\ref{tab:pilot-crops} document media properties and crop quality. Independent fake face detections had median intersection over union of 0.93 with the reused original window.
+
+
+\begin{table}[!htbp]
+\caption{Media inventory in the ten-target pilot at c0.}
+\label{tab:pilot-media}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-7pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.28266\paperTableWidth}>{\raggedright\arraybackslash}p{0.71734\paperTableWidth}@{}}
+\toprule
+\textbf{Property (c0)} & \textbf{Value} \\
+\midrule
+Videos & 50 (10 originals + 4 x 10 manipulated) \\
+Frames & 23,330 (359-736 per video), all decodable \\
+Frame rate & 30 fps \\
+Resolutions & 1280x720 (35), 1920x1080 (5), 854x480 (3), 656x480 (3), 832x480 (2), 640x480 (2) \\
+Codec & H.264, lossless (c0); CRF 23 (c23), CRF 40 (c40) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Pilot crop and face-detection quality checks.}
+\label{tab:pilot-crops}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-7pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.45826\paperTableWidth}>{\raggedright\arraybackslash}p{0.54174\paperTableWidth}@{}}
+\toprule
+\textbf{Face preprocessing (c0)} & \textbf{Value} \\
+\midrule
+Crops with a detected face & 1,408 /\allowbreak{} 1,408 \\
+MTCNN confidence & median 0.99994, minimum 0.988 \\
+Enlargement & exactly 1.3x on every crop; 90 windows shifted to stay inside the frame \\
+Crop side before resize & 254-535 px (median 348) \\
+Real/\allowbreak{}fake pairs with both crops & 1,088 /\allowbreak{} 1,088 \\
+Fake's own detection vs. real window & IoU median 0.93, none below 0.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\subsection{Features and target-level inference}
+Figures~\ref{fig:pilot-clustering} and~\ref{fig:pilot-effects} show the original pilot diagnostics. Tables~\ref{tab:pilot-tests}--\ref{tab:pilot-patterns} give the counts, including the early resampling comparison. No pilot feature passed the BY threshold, which motivated expansion to 50 targets. The largest early spectral difference was NeuralTextures, whose native c0 crops had a 78.1\% alarm rate under the original grid rule.
+
+
+\begin{table}[!htbp]
+\caption{Pilot significance counts for naive frame and clustered video tests.}
+\label{tab:pilot-tests}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-7pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.63914\paperTableWidth}>{\raggedright\arraybackslash}p{0.36086\paperTableWidth}@{}}
+\toprule
+\textbf{Test level (c0, 4,536 tests)} & \textbf{p \textless{} 0.05 or supported} \\
+\midrule
+Frame-level Wilcoxon, frames treated as independent (naive) & 3,384 \\
+Video-level sign-flip test, raw p & 1,299 \\
+Supported (BH q \textless{} 0.05 + bootstrap CI excludes 0) & 467 \\
+Benjamini-Yekutieli q \textless{} 0.05 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Pilot supported feature counts by family and manipulation at c0.}
+\label{tab:pilot-families}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-25pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22593\paperTableWidth}>{\raggedright\arraybackslash}p{0.14022\paperTableWidth}>{\raggedright\arraybackslash}p{0.14022\paperTableWidth}>{\raggedright\arraybackslash}p{0.17399\paperTableWidth}>{\raggedright\arraybackslash}p{0.31964\paperTableWidth}@{}}
+\toprule
+\textbf{Family (features)} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} \\
+\midrule
+Wavelet (246) & 0 & 99 & 0 & 135 (3 strong, 32 moderate) \\
+Spatial (479) & 0 & 212 & 0 & 0 \\
+Resampling (17) & 0 & 0 & 8 (moderate) & 13 (strong) \\
+Colour (392) & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Pilot resampling alarm rates under the original grid rule.}
+\label{tab:pilot-rates}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.36739\paperTableWidth}>{\raggedright\arraybackslash}p{0.09591\paperTableWidth}>{\raggedright\arraybackslash}p{0.11961\paperTableWidth}>{\raggedright\arraybackslash}p{0.12695\paperTableWidth}>{\raggedright\arraybackslash}p{0.12191\paperTableWidth}>{\raggedright\arraybackslash}p{0.16824\paperTableWidth}@{}}
+\toprule
+\textbf{Crops called resampled (c0)} & \textbf{Real} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} \\
+\midrule
+epsilon = 1 (a contrario default) & 5.9\% & 1.6\% & 1.8\% & 1.9\% & 78.1\% \\
+authors' threshold (uncalibrated for faces) & 0\% & 0\% & 0\% & 0\% & 46.4\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Pilot distribution of method-specific, shared, and opposite-sign features.}
+\label{tab:pilot-patterns}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.15529\paperTableWidth}>{\raggedright\arraybackslash}p{0.19596\paperTableWidth}>{\raggedright\arraybackslash}p{0.17602\paperTableWidth}>{\raggedright\arraybackslash}p{0.17602\paperTableWidth}>{\raggedright\arraybackslash}p{0.18607\paperTableWidth}>{\raggedright\arraybackslash}p{0.11064\paperTableWidth}@{}}
+\toprule
+\textbf{Family (c0)} & \textbf{common to all 4} & \textbf{shared by 2-3} & \textbf{specific to 1} & \textbf{opposite signs} & \textbf{none} \\
+\midrule
+Wavelet & 0 & 78 & 74 & 2 & 92 \\
+Spatial & 0 & 0 & 212 & 0 & 267 \\
+Resampling & 0 & 0 & 5 & 8 & 4 \\
+Colour & 0 & 0 & 0 & 0 & 392 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.68\linewidth,height=.73\textheight,keepaspectratio]{pilot/clustering_c0.png}
+\caption{Pilot comparison of frame-level and video-level tests at c0. Each dot represents one feature and manipulation.}
+\Description{Points compare p-values with and without grouping the sampled frames by target video.}
+\label{fig:pilot-clustering}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/effect_by_family_c0.png}
+\caption{Pilot distributions of absolute video-level effect sizes at c0, grouped by feature family and manipulation.}
+\Description{Box plots show the exploratory distribution of paired effects in the ten-target sample.}
+\label{fig:pilot-effects}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/detection_rates.png}
+\caption{Pilot resampling detections on native crops and on the resized positive control. Error bars are Wilson 95\% intervals.}
+\Description{Detection rates are shown by manipulation and crop treatment.}
+\label{fig:pilot-resample-rates}
+\end{figure}
+
+\FloatBarrier
+\subsection{Compression and decoder diagnostics}
+Tables~\ref{tab:pilot-counts} and~\ref{tab:pilot-rate-level} compare the three levels on identical crops. Figure~\ref{fig:pilot-wavelet-retention} shows signed effects and Figure~\ref{fig:pilot-wavelet-stability} shows the resulting classes. Figure~\ref{fig:pilot-frame-types} documents the change in the frame mix. The apparent loss of many signals at c40 in the pilot was revisited in the larger sample.
+
+
+\begin{table}[!htbp]
+\caption{Pilot support counts by compression level and family.}
+\label{tab:pilot-counts}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-19pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.47847\paperTableWidth}>{\raggedright\arraybackslash}p{0.17384\paperTableWidth}>{\raggedright\arraybackslash}p{0.17384\paperTableWidth}>{\raggedright\arraybackslash}p{0.17384\paperTableWidth}@{}}
+\toprule
+\textbf{Supported features} & \textbf{c0} & \textbf{c23} & \textbf{c40} \\
+\midrule
+Wavelet - Face2Face & 99 & 84 & 0 \\
+Wavelet - NeuralTextures & 135 & 131 & 93 \\
+Spatial - Face2Face & 212 & 200 & 0 \\
+Resampling - FaceSwap & 8 & 0 & 0 \\
+Resampling - NeuralTextures & 13 & 0 & 0 \\
+Colour, Deepfakes, others & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Pilot resampling rates by compression level, using the original grid rule.}
+\label{tab:pilot-rate-level}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-19pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.48548\paperTableWidth}>{\raggedright\arraybackslash}p{0.15713\paperTableWidth}>{\raggedright\arraybackslash}p{0.17164\paperTableWidth}>{\raggedright\arraybackslash}p{0.18576\paperTableWidth}@{}}
+\toprule
+\textbf{Crops called resampled (epsilon = 1)} & \textbf{c0} & \textbf{c23} & \textbf{c40} \\
+\midrule
+Real & 5.9\% & 10.6\% & 68.4\% \\
+NeuralTextures & 78.1\% & 20.5\% & 79.0\% \\
+Deepfakes /\allowbreak{} Face2Face /\allowbreak{} FaceSwap & 1.6-1.9\% & 8.5-10.9\% & 70.0-75.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/retention_wavelet.png}
+\caption{Pilot wavelet effects at c0 against their values at c23 and c40. The diagonal denotes equal effects.}
+\Description{Scatter plots pair each compression-level effect with the corresponding c0 effect.}
+\label{fig:pilot-wavelet-retention}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/stability_wavelet.png}
+\caption{Pilot wavelet stability and effect-retention classes at c23 and c40.}
+\Description{Stacked bars show which wavelet effects are retained, lost, flipped, or emerge after compression.}
+\label{fig:pilot-wavelet-stability}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{pilot/frame_types.png}
+\caption{I-, P-, and B-frame shares in the sampled pilot frames by level and category.}
+\Description{Stacked bars show the different frame-type mixes of c0 and the two compressed copies.}
+\label{fig:pilot-frame-types}
+\end{figure}
+
+\FloatBarrier
+\section{Paired Effects and Retention in the Main Study}
+\label{app:effects}
+The pilot-to-main agreement in Table~\ref{tab:pilot-recurrence} measures stability as the sample expands. Table~\ref{tab:pattern-counts} gives the method-specific counts. Because many tests measure related statistics, we estimate redundant feature clusters and effective dimensions rather than interpreting each supported statistic as a distinct artifact (Table~\ref{tab:redundancy}). The effective dimension is about 400 at c0 after the grid correction. Both the representation and correlation threshold influence this estimate.
+
+\subsection{Distribution shape and colour histograms}
+We normalise one-dimensional Wasserstein distances by the standard deviation of the corresponding real feature. Among c0-supported features, the typical normalised distance falls from 0.126 at c0 to 0.090 at c23 and 0.074 at c40. Table~\ref{tab:wasserstein} gives distributions by family and method. Table~\ref{tab:colour-ratios} compares real/fake histograms with histograms from consecutive sampled originals. Other histogram measures, including Hellinger and earth mover's distance, agree on the ordering of chrominance residuals.
+
+
+\begin{table}[!htbp]
+\caption{Recurrence of pilot effects in the 50-target sample, which contains the pilot targets.}
+\label{tab:pilot-recurrence}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-13pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.35642\paperTableWidth}>{\raggedright\arraybackslash}p{0.12950\paperTableWidth}>{\raggedright\arraybackslash}p{0.51408\paperTableWidth}@{}}
+\toprule
+\textbf{Pilot-supported features} & \textbf{Pilot} & \textbf{Supported again at 50 ids} \\
+\midrule
+Wavelet - Face2Face & 99 & 81 \\
+Wavelet - NeuralTextures & 135 & 135 \\
+Spatial - Face2Face & 212 & 195 \\
+Resampling - FaceSwap & 8 & 8 \\
+Resampling - NeuralTextures & 13 & 13 \\
+All & 467 & 432 (93\%; 457 = 98\% with the same direction) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Main-study c0 counts of shared and method-specific single-frame effects.}
+\label{tab:pattern-counts}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.15529\paperTableWidth}>{\raggedright\arraybackslash}p{0.19596\paperTableWidth}>{\raggedright\arraybackslash}p{0.17602\paperTableWidth}>{\raggedright\arraybackslash}p{0.17602\paperTableWidth}>{\raggedright\arraybackslash}p{0.18607\paperTableWidth}>{\raggedright\arraybackslash}p{0.11064\paperTableWidth}@{}}
+\toprule
+\textbf{Family (c0)} & \textbf{common to all 4} & \textbf{shared by 2-3} & \textbf{specific to 1} & \textbf{opposite signs} & \textbf{none} \\
+\midrule
+Wavelet & 0 & 111 & 35 & 59 & 41 \\
+Spatial & 0 & 166 & 219 & 24 & 70 \\
+Resampling & 0 & 2 & 1 & 12 & 2 \\
+Colour & 0 & 139 & 110 & 41 & 102 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Correlated feature clusters and effective test dimensions at c0 after grid correction.}
+\label{tab:redundancy}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.16824\paperTableWidth}>{\raggedright\arraybackslash}p{0.11500\paperTableWidth}>{\raggedright\arraybackslash}p{0.22261\paperTableWidth}>{\raggedright\arraybackslash}p{0.22261\paperTableWidth}>{\raggedright\arraybackslash}p{0.12850\paperTableWidth}>{\raggedright\arraybackslash}p{0.14304\paperTableWidth}@{}}
+\toprule
+\textbf{c0, after fix} & \textbf{Supported} & \textbf{Clusters 0.5 (frame /\allowbreak{} video)} & \textbf{Clusters 0.8 (frame /\allowbreak{} video)} & \textbf{M\_\allowbreak{}eff (frame)} & \textbf{Median abs(rho)} \\
+\midrule
+Deepfakes & 316 & 40 /\allowbreak{} 27 & 85 /\allowbreak{} 62 & 54 & 0.51 \\
+Face2Face & 688 & 152 /\allowbreak{} 76 & 356 /\allowbreak{} 272 & 180 & 0.13 \\
+FaceSwap & 126 & 20 /\allowbreak{} 12 & 34 /\allowbreak{} 26 & 29 & 0.28 \\
+NeuralTextures & 612 & 104 /\allowbreak{} 53 & 270 /\allowbreak{} 178 & 139 & 0.14 \\
+All methods & 1,742 & 316 /\allowbreak{} 168 & 745 /\allowbreak{} 538 & 401 &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Median Wasserstein-1 distances at c0, normalised by the real-feature standard deviation.}
+\label{tab:wasserstein}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-25pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.35702\paperTableWidth}>{\raggedright\arraybackslash}p{0.15315\paperTableWidth}>{\raggedright\arraybackslash}p{0.15315\paperTableWidth}>{\raggedright\arraybackslash}p{0.15315\paperTableWidth}>{\raggedright\arraybackslash}p{0.18351\paperTableWidth}@{}}
+\toprule
+\textbf{Median normalised W1 (frame level)} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} \\
+\midrule
+Wavelet - all /\allowbreak{} supported features & 0.09 /\allowbreak{} 0.17 & 0.07 /\allowbreak{} 0.09 & 0.07 /\allowbreak{} 0.14 & 0.18 /\allowbreak{} 0.27 \\
+Spatial - all /\allowbreak{} supported & 0.09 /\allowbreak{} 0.18 & 0.07 /\allowbreak{} 0.09 & 0.08 /\allowbreak{} 0.14 & 0.03 /\allowbreak{} 0.09 \\
+Resampling - all /\allowbreak{} supported & 0.07 /\allowbreak{} 0.08 & 0.20 /\allowbreak{} 0.20 & 0.16 /\allowbreak{} 0.16 & 1.07 /\allowbreak{} 1.61 \\
+Colour - all /\allowbreak{} supported & 0.06 /\allowbreak{} 0.19 & 0.05 /\allowbreak{} 0.07 & 0.06 /\allowbreak{} 0.14 & 0.06 /\allowbreak{} 0.30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Median Jensen--Shannon distance relative to the real-versus-real baseline.}
+\label{tab:colour-ratios}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-25pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.41693\paperTableWidth}>{\raggedright\arraybackslash}p{0.13061\paperTableWidth}>{\raggedright\arraybackslash}p{0.13757\paperTableWidth}>{\raggedright\arraybackslash}p{0.13207\paperTableWidth}>{\raggedright\arraybackslash}p{0.18282\paperTableWidth}@{}}
+\toprule
+\textbf{Median ratio to the real-vs-real baseline (JS)} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} \\
+\midrule
+Channel values (raw) - chrominance & 1.90 & 0.23 & 1.48 & 0.50 \\
+Channel values (raw) - luminance & 1.23 & 0.43 & 2.18 & 0.53 \\
+High-pass residuals - chrominance & 0.49 & 0.84 & 0.77 & 5.77 \\
+High-pass residuals - luminance & 0.89 & 0.68 & 0.69 & 3.13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\subsection{Retention and feature measurement stability}
+We measure retention of paired effects separately from concordance of original feature values. A feature can keep its paired real/fake difference even when compression shifts the individual values. Table~\ref{tab:retention-counts} reports the assigned categories. Figures~\ref{fig:wavelet-retention}--\ref{fig:concordance} give wavelet effect trajectories, spatial classes, and the concordance-retention comparison. Spatial descriptors are the most stable on genuine content, with median concordance of 0.98 even at c40. These comparisons use the original grid rule.
+
+\subsection{Frame types in the distributed videos}
+The cross-level decoder check meets the exact index-to-time requirement. Of the 13,696 matched c23 and c40 frames compared against c0, 97.4\% show their closest match at the same frame index. Nearby matches occur mainly in near-static scenes. The distributed samples are predominantly P- and B-frames (Figure~\ref{fig:main-frame-types}). Among significant frame-type drift comparisons, 3,019 of 3,112 show smaller drift on observed I-frames. Encoder selection of these frames is separate from the forced-coding intervention in the main experiment.
+
+
+\begin{table}[!htbp]
+\caption{Counts of paired-effect retention and feature stability categories.}
+\label{tab:retention-counts}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-13pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.66872\paperTableWidth}>{\raggedright\arraybackslash}p{0.16564\paperTableWidth}>{\raggedright\arraybackslash}p{0.16564\paperTableWidth}@{}}
+\toprule
+\textbf{Class} & \textbf{c23} & \textbf{c40} \\
+\midrule
+Stable and retained (feature itself stable, effect kept) & 1,328 & 485 \\
+Retained but feature values changed by compression & 21 & 527 \\
+Signal lost & 414 & 746 \\
+Sign flipped & 8 & 13 \\
+Emerges only after compression & 101 & 146 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{compression50/retention_wavelet.png}
+\caption{Main-study paired wavelet effects at c0 versus c23 and c40.}
+\Description{Per-method scatter plots show how wavelet effects change relative to the diagonal of equality.}
+\label{fig:wavelet-retention}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{compression50/stability_spatial.png}
+\caption{Stability and retention classes for spatial descriptors at c23 and c40 in the main study.}
+\Description{Stacked bars group spatial features by method and retention class.}
+\label{fig:spatial-stability}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{compression50/ccc_vs_retention.png}
+\caption{Concordance of original feature values with c0 versus retention of real-versus-fake effects across encoding levels.}
+\Description{The panels show how feature stability and the persistence of a paired effect can differ.}
+\label{fig:concordance}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{compression50/frame_types.png}
+\caption{I-, P-, and B-frame shares among the 20,544 sampled FF++ crops at three levels.}
+\Description{The c0 copies contain mostly P-frames, and c23 and c40 mostly B-frames.}
+\label{fig:main-frame-types}
+\end{figure}
+
+\FloatBarrier
+\section{Spectral Diagnostics and Implementation Validation}
+\label{app:resampling}
+Tables~\ref{tab:c0-rates}, \ref{tab:raw-compression-rates}, and~\ref{tab:spectral-location} preserve the original comparison before 16-pixel suppression. Figures~\ref{fig:main-resample-rates} and~\ref{fig:peak-location} show the positive control and false-alarm locations. The c0 copies are lossless re-encodes of sources that already contain block structure. With the reference setting for uncompressed images, 96.6\% of genuine c0 crops were called resampled on the 8-pixel grid. This motivated use of the residual and grid settings for compressed images at every level.
+
+\subsection{Reference-code check}
+We compared the published example images across the authors' reference code and two variants of our implementation \cite{li2025resampling}. In the reference-code variant, the sampled-distance and cross-axis checks match the authors' code for these examples (Table~\ref{tab:reference}, Figure~\ref{fig:resampling-reference}). The comparison covers no-preprocessing and rank-preprocessing paths. Our total-variation preprocessing was tested separately.
+
+
+\begin{table}[!htbp]
+\caption{Pilot and main c0 resampling rates under the original grid rule.}
+\label{tab:c0-rates}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.32336\paperTableWidth}>{\raggedright\arraybackslash}p{0.10867\paperTableWidth}>{\raggedright\arraybackslash}p{0.13145\paperTableWidth}>{\raggedright\arraybackslash}p{0.13150\paperTableWidth}>{\raggedright\arraybackslash}p{0.12191\paperTableWidth}>{\raggedright\arraybackslash}p{0.18311\paperTableWidth}@{}}
+\toprule
+\textbf{Crops called resampled (c0)} & \textbf{Real} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} \\
+\midrule
+Pilot, epsilon = 1 & 5.9\% & 1.6\% & 1.8\% & 1.9\% & 78.1\% \\
+Main study, epsilon = 1 & 8.4\% & 6.1\% & 5.4\% & 4.1\% & 46.9\% \\
+Main study, authors' threshold & 2.8\% & 1.8\% & 0.5\% & 0.3\% & 30.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Resampling calls by compression level before the 16-pixel correction.}
+\label{tab:raw-compression-rates}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-19pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.48548\paperTableWidth}>{\raggedright\arraybackslash}p{0.15713\paperTableWidth}>{\raggedright\arraybackslash}p{0.17164\paperTableWidth}>{\raggedright\arraybackslash}p{0.18576\paperTableWidth}@{}}
+\toprule
+\textbf{Crops called resampled (epsilon = 1)} & \textbf{c0} & \textbf{c23} & \textbf{c40} \\
+\midrule
+Real & 8.4\% & 9.8\% & 32.6\% \\
+NeuralTextures & 46.9\% & 15.7\% & 42.3\% \\
+Deepfakes /\allowbreak{} Face2Face /\allowbreak{} FaceSwap & 4.1-6.1\% & 8.6-10.2\% & 33.1-41.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Locations of detected native-crop spectral peaks at c0 before the correction.}
+\label{tab:spectral-location}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27936\paperTableWidth}>{\raggedright\arraybackslash}p{0.13439\paperTableWidth}>{\raggedright\arraybackslash}p{0.13906\paperTableWidth}>{\raggedright\arraybackslash}p{0.13969\paperTableWidth}>{\raggedright\arraybackslash}p{0.13926\paperTableWidth}>{\raggedright\arraybackslash}p{0.16824\paperTableWidth}@{}}
+\toprule
+\textbf{Detected crops (c0, epsilon = 1)} & \textbf{Real} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} \\
+\midrule
+Number of detected crops & 134 & 97 & 55 & 65 & 480 \\
+d*/\allowbreak{}N at an odd multiple of 1/\allowbreak{}16 (chance 8\%) & 84\% & 87\% & 86\% & 65\% & 8\% \\
+d*/\allowbreak{}N median (IQR) & 0.51 (0.31-0.69) & 0.31 (0.31-0.69) & 0.31 (0.31-0.69) & 0.35 (0.31-0.69) & 0.36 (0.24-0.64) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Comparison against the resampling authors’ reference implementation.}
+\label{tab:reference}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21926\paperTableWidth}>{\raggedright\arraybackslash}p{0.09844\paperTableWidth}>{\raggedright\arraybackslash}p{0.14718\paperTableWidth}>{\raggedright\arraybackslash}p{0.15930\paperTableWidth}>{\raggedright\arraybackslash}p{0.22964\paperTableWidth}>{\raggedright\arraybackslash}p{0.14619\paperTableWidth}@{}}
+\toprule
+\textbf{Image} & \textbf{Preproc.} & \textbf{Authors' code} & \textbf{Ours, official\_\allowbreak{}code} & \textbf{max abs. difference (log10 NFA)} & \textbf{Ours, paper} \\
+\midrule
+baboon (original) & rt & 0.77 at d = 223 & 0.77 at d = 223 & 0.000 & 1.23 at d = 223 \\
+baboon (original) & none & 0.77 at d = 120 & 0.77 at d = 120 & 0.000 & 1.23 at d = 120 \\
+baboon\_\allowbreak{}666 (resampled) & rt & -55.78 at d = 512 & -55.78 at d = 512 & 0.166 & -54.01 at d = 512 \\
+baboon\_\allowbreak{}666 (resampled) & none & -52.21 at d = 154 & -52.21 at d = 154 & 0.000 & -50.48 at d = 154 \\
+pashmina (original JPEG) & rt & -0.20 at d = 490 & -0.20 at d = 490 & 0.000 & 0.94 at d = 48 \\
+pashmina (original JPEG) & none & -0.86 at d = 59 & -0.86 at d = 59 & 0.287 & -0.88 at d = 748 \\
+pashmina\_\allowbreak{}720 (resampled JPEG) & rt & 0.92 at d = 72 & 0.92 at d = 72 & 0.000 & 1.39 at d = 265 \\
+pashmina\_\allowbreak{}720 (resampled JPEG) & none & -23.30 at d = 80 & -23.30 at d = 80 & 0.000 & -22.06 at d = 80 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{main50/detection_rates.png}
+\caption{Main study resampling rates with the original grid rule and a resized positive control. Error bars are Wilson 95\% intervals.}
+\Description{The native-crop and resized-control rates are plotted side by side.}
+\label{fig:main-resample-rates}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.68\linewidth,height=.73\textheight,keepaspectratio]{main50/d_ratio_native.png}
+\caption{Significant spectral distances at c0 using the original grid rule. Genuine crops and three manipulations concentrate around the H.264 grid, while NeuralTextures detections are more broadly distributed.}
+\Description{Histograms of the selected distance divided by crop dimension show peaks near odd multiples of one sixteenth.}
+\label{fig:peak-location}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.91\linewidth,height=.73\textheight,keepaspectratio]{reference_check/reference_curves.png}
+\caption{False-alarm curves on the resampling authors’ example images. The reference-code and matching implementation curves overlap. The paper-parameter variant shows the effect of the implementation differences.}
+\Description{Panels overlay the reference implementation and both reproduced spectral curves.}
+\label{fig:resampling-reference}
+\end{figure}
+
+\FloatBarrier
+\section{Classification and Temporal Ablations}
+\label{app:classification}
+A matched-pair AUC ranks each fake against its own original. The ordinary AUC uses an independent real/fake comparison and reflects what a single-input classifier can separate. Tables~\ref{tab:paired-single} and~\ref{tab:single-feature} show how these measures differ for individual descriptors. Table~\ref{tab:family-ablation} and Figure~\ref{fig:auc-ablation} show regularised logistic and boosting ablations. We assess the grouped logistic model against 20 grouped label permutations. Table~\ref{tab:level-auc} compares the combined and training-fold-selected single-feature models across levels. The cross-level transfer results appear in Table~\ref{tab:auc-transfer} and Figure~\ref{fig:compression-transfer}. The last comparison (Table~\ref{tab:grid-auc}) uses both grid rules. The ablation and transfer plots use the original rule.
+
+\subsection{Temporal feature sets}
+Table~\ref{tab:temporal-supported} gives counts under BH and BY correction for the 42 temporal descriptors. Table~\ref{tab:clip-methods} reports clip AUC for dynamics and means on the same frames across all manipulations. The static means control for the amount of image data the two models receive. The model trained on uncompressed clips loses separation when tested at c40.
+
+
+\begin{table}[!htbp]
+\caption{Single-feature separability in matched and unmatched c0 comparisons.}
+\label{tab:paired-single}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-13pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.38151\paperTableWidth}>{\raggedright\arraybackslash}p{0.24453\paperTableWidth}>{\raggedright\arraybackslash}p{0.37395\paperTableWidth}@{}}
+\toprule
+\textbf{Supported features (main study, c0)} & \textbf{median abs(AUC - 0.5)} & \textbf{share with AUC \textgreater{}= 0.7 or \textless{}= 0.3} \\
+\midrule
+Unpaired AUC (one image, no reference) & 0.04 & 0.1\% (2 of 1,771) \\
+Paired AUC (fake vs its own original) & 0.27 & 66\% have abs(paired AUC - 0.5) \textgreater{}= 0.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Best individual feature examples at c0, with overlap and paired AUC.}
+\label{tab:single-feature}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-25pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.44731\paperTableWidth}>{\raggedright\arraybackslash}p{0.18633\paperTableWidth}>{\raggedright\arraybackslash}p{0.11079\paperTableWidth}>{\raggedright\arraybackslash}p{0.14478\paperTableWidth}>{\raggedright\arraybackslash}p{0.11079\paperTableWidth}@{}}
+\toprule
+\textbf{Best single features (unpaired AUC)} & \textbf{Method} & \textbf{AUC} & \textbf{Paired AUC} & \textbf{Overlap} \\
+\midrule
+Spatial: 1st percentile of fine-scale gradient magnitude & NeuralTextures & 0.71 & 0.87 & 0.59 \\
+Colour: Cr high-pass residual kurtosis & Face2Face & 0.70 & 0.79 & 0.68 \\
+Colour: Cr high-pass residual kurtosis & FaceSwap & 0.68 & 0.70 & 0.83 \\
+Resampling: detected (epsilon = 1) & NeuralTextures & 0.67 & 0.67 & 0.65 \\
+Wavelet: 1st percentile of B-LH coefficients & Deepfakes & 0.61 & 0.71 & 0.78 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Frame AUC by feature family and model at c0, under the original grid rule.}
+\label{tab:family-ablation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-49pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.16111\paperTableWidth}>{\raggedright\arraybackslash}p{0.10556\paperTableWidth}>{\raggedright\arraybackslash}p{0.10333\paperTableWidth}>{\raggedright\arraybackslash}p{0.09556\paperTableWidth}>{\raggedright\arraybackslash}p{0.13556\paperTableWidth}>{\raggedright\arraybackslash}p{0.09000\paperTableWidth}>{\raggedright\arraybackslash}p{0.11222\paperTableWidth}>{\raggedright\arraybackslash}p{0.10111\paperTableWidth}>{\raggedright\arraybackslash}p{0.09556\paperTableWidth}@{}}
+\toprule
+\textbf{c0, frame AUC} & \textbf{Best single} & \textbf{Wavelet} & \textbf{Spatial} & \textbf{Resampling} & \textbf{Colour} & \textbf{All, logreg [95\% CI]} & \textbf{All, boosting} & \textbf{Null 95th pct.} \\
+\midrule
+Deepfakes & 0.60 & 0.67 & 0.77 & 0.53 & 0.75 & 0.81 [0.76, 0.86] & 0.72 & 0.58 \\
+Face2Face & 0.69 & 0.66 & 0.71 & 0.55 & 0.73 & 0.78 [0.73, 0.85] & 0.81 & 0.61 \\
+FaceSwap & 0.68 & 0.66 & 0.67 & 0.55 & 0.70 & 0.75 [0.70, 0.81] & 0.78 & 0.58 \\
+NeuralTextures & 0.67 & 0.70 & 0.82 & 0.67 & 0.94 & 0.94 [0.91, 0.97] & 0.96 & 0.56 \\
+Real vs any fake & 0.61 & 0.66 & 0.73 & 0.53 & 0.81 & 0.77 [0.74, 0.81] & 0.76 & 0.56 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{All-family and single-feature frame AUC at each level, under the original grid rule.}
+\label{tab:level-auc}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-19pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.48949\paperTableWidth}>{\raggedright\arraybackslash}p{0.17017\paperTableWidth}>{\raggedright\arraybackslash}p{0.17017\paperTableWidth}>{\raggedright\arraybackslash}p{0.17017\paperTableWidth}@{}}
+\toprule
+\textbf{Frame AUC, within level: all families (logreg) /\allowbreak{} best single feature} & \textbf{c0} & \textbf{c23} & \textbf{c40} \\
+\midrule
+Deepfakes & 0.81 /\allowbreak{} 0.60 & 0.73 /\allowbreak{} 0.60 & 0.72 /\allowbreak{} 0.60 \\
+Face2Face & 0.78 /\allowbreak{} 0.69 & 0.63 /\allowbreak{} 0.57 & 0.59 /\allowbreak{} 0.55 \\
+FaceSwap & 0.75 /\allowbreak{} 0.68 & 0.66 /\allowbreak{} 0.60 & 0.60 /\allowbreak{} 0.56 \\
+NeuralTextures & 0.94 /\allowbreak{} 0.67 & 0.66 /\allowbreak{} 0.61 & 0.65 /\allowbreak{} 0.60 \\
+Real vs any fake & 0.77 /\allowbreak{} 0.61 & 0.63 /\allowbreak{} 0.61 & 0.61 /\allowbreak{} 0.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Frame AUC when classifier training and testing use different compression levels.}
+\label{tab:auc-transfer}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-19pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34231\paperTableWidth}>{\raggedright\arraybackslash}p{0.17217\paperTableWidth}>{\raggedright\arraybackslash}p{0.17217\paperTableWidth}>{\raggedright\arraybackslash}p{0.31336\paperTableWidth}@{}}
+\toprule
+\textbf{Cross-compression transfer, frame AUC (logreg, all families)} & \textbf{train c0, test c40} & \textbf{train c40, test c0} & \textbf{train on all levels: test c0 /\allowbreak{} c23 /\allowbreak{} c40} \\
+\midrule
+Deepfakes & 0.67 & 0.66 & 0.76 /\allowbreak{} 0.72 /\allowbreak{} 0.70 \\
+Face2Face & 0.55 & 0.56 & 0.71 /\allowbreak{} 0.63 /\allowbreak{} 0.59 \\
+FaceSwap & 0.56 & 0.56 & 0.69 /\allowbreak{} 0.63 /\allowbreak{} 0.59 \\
+NeuralTextures & 0.59 & 0.61 & 0.84 /\allowbreak{} 0.69 /\allowbreak{} 0.62 \\
+Real vs any fake & 0.58 & 0.52 & 0.74 /\allowbreak{} 0.64 /\allowbreak{} 0.61 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Frame AUC before and after the grid-rule change across tasks and compression levels.}
+\label{tab:grid-auc}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.31354\paperTableWidth}>{\raggedright\arraybackslash}p{0.12361\paperTableWidth}>{\raggedright\arraybackslash}p{0.12695\paperTableWidth}>{\raggedright\arraybackslash}p{0.12386\paperTableWidth}>{\raggedright\arraybackslash}p{0.16824\paperTableWidth}>{\raggedright\arraybackslash}p{0.14381\paperTableWidth}@{}}
+\toprule
+\textbf{Combination analysis, frame AUC, before -\textgreater{} after the fix} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} & \textbf{Real vs any fake} \\
+\midrule
+Resampling features only, c0 & 0.53 -\textgreater{} 0.53 & 0.55 -\textgreater{} 0.53 & 0.55 -\textgreater{} 0.55 & 0.67 -\textgreater{} 0.74 & 0.53 -\textgreater{} 0.54 \\
+All four families, c0 & 0.81 -\textgreater{} 0.81 & 0.78 -\textgreater{} 0.76 & 0.75 -\textgreater{} 0.74 & 0.94 -\textgreater{} 0.95 & 0.77 -\textgreater{} 0.77 \\
+All four families, c40 & 0.72 -\textgreater{} 0.72 & 0.59 -\textgreater{} 0.59 & 0.60 -\textgreater{} 0.60 & 0.65 -\textgreater{} 0.64 & 0.61 -\textgreater{} 0.62 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Supported temporal features at c0, c23, and c40.}
+\label{tab:temporal-supported}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-25pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34673\paperTableWidth}>{\raggedright\arraybackslash}p{0.18890\paperTableWidth}>{\raggedright\arraybackslash}p{0.14468\paperTableWidth}>{\raggedright\arraybackslash}p{0.13686\paperTableWidth}>{\raggedright\arraybackslash}p{0.18282\paperTableWidth}@{}}
+\toprule
+\textbf{Supported temporal features (of 42), c0 /\allowbreak{} c23 /\allowbreak{} c40} & \textbf{Deepfakes (50 pairs)} & \textbf{Face2Face (32)} & \textbf{FaceSwap (50)} & \textbf{NeuralTextures (32)} \\
+\midrule
+Supported (BH + CI) & 39 /\allowbreak{} 36 /\allowbreak{} 21 & 29 /\allowbreak{} 27 /\allowbreak{} 22 & 34 /\allowbreak{} 29 /\allowbreak{} 4 & 37 /\allowbreak{} 34 /\allowbreak{} 24 \\
+Robust to arbitrary dependence (BY q \textless{} 0.05) & 39 /\allowbreak{} 34 /\allowbreak{} 16 & 22 /\allowbreak{} 15 /\allowbreak{} 16 & 33 /\allowbreak{} 28 /\allowbreak{} 3 & 31 /\allowbreak{} 28 /\allowbreak{} 21 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Temporal and static clip AUC by manipulation and compression level.}
+\label{tab:clip-methods}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-31pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.25784\paperTableWidth}>{\raggedright\arraybackslash}p{0.13326\paperTableWidth}>{\raggedright\arraybackslash}p{0.13345\paperTableWidth}>{\raggedright\arraybackslash}p{0.13331\paperTableWidth}>{\raggedright\arraybackslash}p{0.16824\paperTableWidth}>{\raggedright\arraybackslash}p{0.17390\paperTableWidth}@{}}
+\toprule
+\textbf{Clip AUC, temporal /\allowbreak{} static} & \textbf{Deepfakes} & \textbf{Face2Face} & \textbf{FaceSwap} & \textbf{NeuralTextures} & \textbf{Real vs any fake} \\
+\midrule
+c0 & 0.99 /\allowbreak{} 0.84 & 0.98 /\allowbreak{} 0.80 & 0.99 /\allowbreak{} 0.82 & 0.98 /\allowbreak{} 0.68 & 0.99 /\allowbreak{} 0.73 \\
+c23 & 0.98 /\allowbreak{} 0.77 & 0.72 /\allowbreak{} 0.65 & 0.92 /\allowbreak{} 0.65 & 0.68 /\allowbreak{} 0.62 & 0.80 /\allowbreak{} 0.64 \\
+c40 & 0.84 /\allowbreak{} 0.77 & 0.66 /\allowbreak{} 0.63 & 0.69 /\allowbreak{} 0.58 & 0.68 /\allowbreak{} 0.61 & 0.67 /\allowbreak{} 0.65 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{compression50/combination_featuresets.png}
+\caption{Frame AUC for feature families and model types by method and compression level. The dots are AUCs from repeat-averaged predictions and the bars are 95\% cluster-bootstrap intervals. Uses the original grid rule.}
+\Description{Panels show single-feature and combined model performance across tasks and levels.}
+\label{fig:auc-ablation}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{compression50/combination_transfer.png}
+\caption{All-feature frame AUC across encoding levels under the original grid rule. Rows show training levels, with mixed training using all three levels. Columns show test levels. Split pairs are held out in every test.}
+\Description{Heatmaps compare in-level and cross-level transfer for each classification task.}
+\label{fig:compression-transfer}
+\end{figure}
+
+\FloatBarrier
+\section{External Validation on DeepFakeDetection}
+\label{app:external}
+The DFD sources are not index aligned. On downsampled greyscale frames, we accept a PSNR match above 30 dB, require a margin of at least 0.5 dB against nonlocal alternatives, and check local time consistency. The accepted map covers about 98\% of fake frames. One pair is excluded because its fake has only 29 frames. Matching clips need eight consecutive mapped original frames to prevent skipped source frames from inflating the temporal changes.
+
+Tables~\ref{tab:dfd-recurrence}--\ref{tab:dfd-temporal} report feature replication, frame AUC, and temporal effects. Figure~\ref{fig:dfd-frames} gives the frame transfer results by method and feature family. The transformed feature values can shift in a consistent direction within matched pairs even when a score learned on FF++ has weak absolute separation on DFD.
+
+
+\begin{table}[!htbp]
+\caption{Agreement of paired FF++ feature effects on DFD at c23 and c40.}
+\label{tab:dfd-recurrence}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-25pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.19238\paperTableWidth}>{\raggedright\arraybackslash}p{0.15855\paperTableWidth}>{\raggedright\arraybackslash}p{0.15150\paperTableWidth}>{\raggedright\arraybackslash}p{0.25480\paperTableWidth}>{\raggedright\arraybackslash}p{0.24276\paperTableWidth}@{}}
+\toprule
+\textbf{FF++ method, c23 /\allowbreak{} c40} & \textbf{Supported on FF++} & \textbf{Same sign on DFD} & \textbf{Also supported on DFD, same sign} & \textbf{Spearman of d\_\allowbreak{}av, all features} \\
+\midrule
+Deepfakes & 297 /\allowbreak{} 223 & 98\% /\allowbreak{} 96\% & 92\% /\allowbreak{} 75\% & 0.73 /\allowbreak{} 0.56 \\
+NeuralTextures & 589 /\allowbreak{} 462 & 90\% /\allowbreak{} 85\% & 72\% /\allowbreak{} 67\% & 0.69 /\allowbreak{} 0.49 \\
+Face2Face & 653 /\allowbreak{} 542 & 73\% /\allowbreak{} 77\% & 51\% /\allowbreak{} 50\% & 0.38 /\allowbreak{} 0.40 \\
+FaceSwap & 11 /\allowbreak{} 2 & (too few) & - & 0.23 /\allowbreak{} 0.41 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Frame-level transfer across datasets, with within-dataset baselines.}
+\label{tab:dfd-models}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-13pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.43726\paperTableWidth}>{\raggedright\arraybackslash}p{0.28137\paperTableWidth}>{\raggedright\arraybackslash}p{0.28137\paperTableWidth}@{}}
+\toprule
+\textbf{Frame AUC (95\% CI), all features} & \textbf{c23} & \textbf{c40} \\
+\midrule
+Within FF++, real vs any fake (cross-fitted) & 0.64 (0.60-0.67) & 0.62 (0.58-0.66) \\
+Within DFD (cross-fitted, same procedure) & 0.62 (0.60-0.65) & 0.59 (0.55-0.63) \\
+FF++ (all four) -\textgreater{} DFD & 0.58 (0.55-0.62) & 0.53 (0.50-0.57) \\
+FF++ Deepfakes /\allowbreak{} Face2Face /\allowbreak{} FaceSwap /\allowbreak{} NeuralTextures -\textgreater{} DFD & 0.56 /\allowbreak{} 0.51 /\allowbreak{} 0.54 /\allowbreak{} 0.56 & 0.53 /\allowbreak{} 0.50 /\allowbreak{} 0.53 /\allowbreak{} 0.50 \\
+DFD -\textgreater{} FF++ Deepfakes /\allowbreak{} Face2Face /\allowbreak{} FaceSwap /\allowbreak{} NeuralTextures & 0.59 /\allowbreak{} 0.53 /\allowbreak{} 0.55 /\allowbreak{} 0.56 & 0.55 /\allowbreak{} 0.52 /\allowbreak{} 0.53 /\allowbreak{} 0.51 \\
+Best single feature, FF++ (all four) -\textgreater{} DFD & 0.54 & 0.53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\caption{Selected FF++ and DFD temporal effects at c23 and c40.}
+\label{tab:dfd-temporal}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\setlength{\paperTableWidth}{\dimexpr\linewidth-19pt\relax}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.45359\paperTableWidth}>{\raggedright\arraybackslash}p{0.18895\paperTableWidth}>{\raggedright\arraybackslash}p{0.17873\paperTableWidth}>{\raggedright\arraybackslash}p{0.17873\paperTableWidth}@{}}
+\toprule
+\textbf{Key temporal trace, d\_\allowbreak{}av c23 /\allowbreak{} c40} & \textbf{FF++ Deepfakes} & \textbf{FF++ FaceSwap} & \textbf{DFD} \\
+\midrule
+Cr texture flicker, face core & 0.36 /\allowbreak{} 0.10 & 0.62 /\allowbreak{} 0.15 & -0.23 /\allowbreak{} -0.08 \\
+Brightness flicker, face core (lag-1 change of mean Y) & 2.14 /\allowbreak{} 0.71 & 0.32 /\allowbreak{} -0.05 & 0.02 /\allowbreak{} 0.00 \\
+Change after motion compensation, face core & 1.08 /\allowbreak{} 0.02 & 1.04 /\allowbreak{} 0.19 & 0.10 /\allowbreak{} 0.00 \\
+Change of the fine luma texture, face core & -0.72 /\allowbreak{} -0.57 & 0.66 /\allowbreak{} -0.07 & -0.58 /\allowbreak{} -0.30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth,height=.73\textheight,keepaspectratio]{dfd50/transfer.png}
+\caption{FF++-trained frame models evaluated on DFD. Points and 95\% cluster-bootstrap intervals are grouped by the training manipulation and feature set.}
+\Description{The transferred frame scores mostly lie close to chance.}
+\label{fig:dfd-frames}
+\end{figure}
+
+\FloatBarrier
+\section{Repeated Classifier Evaluation at c0}
+\label{app:repeated-classifier}
+This experiment extends the original paired measurement study by training classifiers on the same four feature groups. An independent grouped-CV implementation repeats five folds over five seeds and uses the original grid rule. The models are evaluated at c0 with the official split pairs kept whole. Label permutations shuffle videos within split pairs. Each test video's score is the mean of its held-out frame scores.
+
+For real versus any fake, combined logistic regression improves video AUC from $0.61\pm0.01$ for the training-fold-selected single feature to $0.76\pm0.02$, with a permutation-null mean of 0.51 and 95th percentile of 0.57. Colour alone reaches 0.79. Figure~\ref{fig:repeat-auc} shows the results by task and model. The leave-one-family-out comparison (Figure~\ref{fig:repeat-ablation}) and family permutation importance (Figure~\ref{fig:repeat-importance}) both highlight colour and spatial features. Cross-method transfer varies substantially, including near-chance results on some held-out methods (Figure~\ref{fig:repeat-transfer}). The values describe this independent c0 protocol and use repeat means and standard deviations. The grid-suppressed mixed-method results in Table~\ref{tab:aucs} use repeat-averaged scores with split-pair bootstrap intervals.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth]{combination_cv/auc_overview_video_auc.png}
+\caption{Video AUC for the repeated grouped evaluation at c0. The plot compares feature sets and models by manipulation and shows the 95th percentile of the empirical permutation null.}
+\Description{Video-level AUCs compare classifiers over five split-pair-grouped repetitions.}
+\label{fig:repeat-auc}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.97\linewidth]{combination_cv/lofo_video_auc.png}
+\caption{Video-AUC contribution of each feature family in the independent c0 evaluation, measured by refitting after omitting that family.}
+\Description{Per-task plots show the change in video AUC after removal of each family.}
+\label{fig:repeat-ablation}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.76\linewidth]{combination_cv/transfer_lr.png}
+\caption{Cross-method transfer for logistic regression at c0. Rows and columns show the training and held-out test tasks.}
+\Description{A heatmap shows performance when models trained on one manipulation are tested on another.}
+\label{fig:repeat-transfer}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.92\linewidth]{combination_cv/importance_family.png}
+\caption{Grouped permutation importance measured on held-out crops in the independent c0 evaluation.}
+\Description{Bar charts show how shuffling one family changes the held-out result.}
+\label{fig:repeat-importance}
+\end{figure}
+
+\FloatBarrier
+\section{Registration of Excluded Pairs}
+\label{app:pair-recovery}
+The 36 Face2Face and NeuralTextures exclusions involve 18 targets, each excluded for both methods. We obtained that set by comparing the video inventory with the identical retained target and method keys at c23 and c40. On each excluded pair we extracted greyscale side strips and tested the allowable horizontal crop positions without resizing. The timing candidates were offsets $-3$ through $+3$ and the end-aligned offset. Eight calibration frames selected a crop and offset. Eight interleaved frames tested the fit.
+
+A recovery required median held-out PSNR of at least 30 dB, at least 80\% of held-out frames within 0.5 dB of the best candidate, and at least 0.2 dB of median separation from any alternative crop. A proposed nonzero time shift had to improve over zero by 0.5 dB when both were evaluated on the same frames. If the start and end candidates had too little shared coverage, we tested them on their respective ranges and required a unique passing segment.
+
+Table~\ref{tab:pair-recovery} reports the accepted counts. The 30 pairs that pass at both compressed levels agree in crop and timing. Every accepted crop is horizontally centred and uses a zero frame offset. Face2Face targets 241 and 339 have passing fits at both ends of their longer fakes. Four additional c40 fits share the c23 geometry but miss the 30 dB threshold (Figure~\ref{fig:recovery-psnr}). The c0 check uses the first 48 frames of targets 253 and 469, remuxed without re-encoding. It verifies both methods at the tested prefixes, including a centred crop from 854 to 832 pixels. The recovery counts describe registration. The main feature analysis uses the original 164 pairs, and selection bias remains open until a full reanalysis.
+
+\begin{table}[!htbp]
+\caption{Unique validated mappings among the previously excluded FF++ pairs. The c0 row is a prefix pilot.}
+\label{tab:pair-recovery}
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Input & Face2Face & NeuralTextures & Total \\
+\midrule
+c23 full videos & 16/18 & 18/18 & 34/36 \\
+c40 full videos & 14/18 & 16/18 & 30/36 \\
+c0 prefixes & 2/2 & 2/2 & 4/4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=.90\linewidth]{pair_recovery/heldout_psnr.png}
+\caption{Held-out PSNR for the 36 excluded pairs at c23 and c40. The crossed points have multiple candidate time offsets. Four c40 fits fall below the 30 dB threshold.}
+\Description{One point per excluded pair compares the median c23 and c40 side-strip matching score.}
+\label{fig:recovery-psnr}
+\end{figure}
+
+\FloatBarrier
+\section{Reproduction Guide}
+\label{app:repro}
+The following sequence reproduces the study with the repository configuration and authorised FF++ and DFD copies. The project stores aggregate results alongside its scripts and keeps full per-frame features in the run output directory.
+
+\begin{enumerate}
+\item Use the FF++ provider download and the official file list. Start with \path{configs/pilot.yaml} and \path{configs/compression_study.yaml}. Run \path{scripts/slurm/submit_chain.sh} on the cluster to validate video geometry and frame timing, create the sample manifest and crops, and extract the four feature families.
+\item Repeat at 50 targets with \path{configs/main50.yaml} and \path{configs/compression50.yaml}. The validation outputs include pair status, frame indices, and the reference crop. Each statistics run records configuration, package versions, and hashes of its feature inputs.
+\item Run \path{scripts/slurm/combination.sbatch} for grouped model comparisons. Use \path{scripts/slurm/grid16_fix.sbatch} with the grid-corrected configs, then \path{scripts/grid16_comparison.py} for the detection and AUC comparisons. The FFT implementation of patch correlation reduced the resampling runtime about fivefold with numerical agreement to $10^{-9}$ in the comparison. \path{scripts/independent_findings.py} evaluates feature redundancy.
+\item Use \path{scripts/slurm/temporal.sbatch} with \path{configs/temporal_compression50.yaml}, then \path{scripts/temporal_summary.py} and \path{scripts/temporal_flicker_figure.py}. The held-out experiment uses \path{configs/flicker_holdout.yaml} and \path{scripts/flicker_hypothesis.py}. The controlled encode uses \path{scripts/iframe_codec_pilot.py} and records descriptor-level summaries.
+\item Prepare DFD with \path{scripts/prepare_dfd.py} and use \path{scripts/slurm/dfd_chain.sh} for validation, alignment, features, and cross-dataset evaluation. Model metrics, paired effect counts, and uncertainty estimates are in the repository's \path{results/} tree.
+\item Use \path{scripts/audit_pair_recovery.py} with the FF++ media root, compression level, and output CSV. The recovery results are in \path{results/pair_recovery/} and store the original crop and the valid range of paired frames.
+\end{enumerate}
+
+The original cluster workflow stages data on node-local scratch. A failed copy-back keeps the job directory for recovery, and successful jobs preserve newer outputs. This matters when reproducing studies in parallel under the shared storage quota.
+
+\end{document}
